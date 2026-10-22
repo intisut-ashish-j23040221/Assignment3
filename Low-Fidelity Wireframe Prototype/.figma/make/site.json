@@ -1,0 +1,10 @@
+{
+  "description": "This web app provides users with personalized health advice based on real-time air quality data, historical trends, and individual health profiles, promoting informed outdoor activity decisions.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
