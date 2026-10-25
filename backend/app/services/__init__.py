@@ -1,1 +1,1 @@
-"""Application services. Data and inference are absent in Phase 1."""
+"""Historical data and application readiness services; inference is outside Phase 2."""

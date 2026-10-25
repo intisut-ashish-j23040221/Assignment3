@@ -72,3 +72,11 @@ def test_unknown_dotenv_key_rejected(tmp_path: Path) -> None:
 def test_invalid_environment_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, environment="typo")
+
+
+def test_relative_data_path_is_backend_relative() -> None:
+    from app.core.config import BACKEND_DIR
+
+    assert Settings(_env_file=None, data_path="assets/data/custom.csv").data_path == (
+        BACKEND_DIR / "assets/data/custom.csv"
+    )

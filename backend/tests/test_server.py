@@ -43,7 +43,21 @@ def test_uvicorn_startup_http_and_shutdown() -> None:
             assert set(client.get("/openapi.json").json()["paths"]) == {
                 "/health/live",
                 "/health/ready",
+                "/api/v1/metadata",
+                "/api/v1/locations",
+                "/api/v1/air-quality/{location_id}/latest",
+                "/api/v1/air-quality/{location_id}/history",
             }
+            metadata = client.get("/api/v1/metadata").json()
+            assert metadata["dataset"]["verified_row_count"] == 4380
+            latest = client.get("/api/v1/air-quality/california/latest").json()
+            assert latest["date"] == "2023-12-31" and latest["aqi"] == 90
+            history = client.get(
+                "/api/v1/air-quality/california/history",
+                params={"start_date": "2021-01-01", "end_date": "2021-01-01"},
+            )
+            assert history.status_code == 200
+            assert history.json()["summary"]["mean_aqi"] == 62.0
             preflight = client.options(
                 "/health/live",
                 headers={

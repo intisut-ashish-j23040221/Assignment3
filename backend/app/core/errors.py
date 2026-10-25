@@ -83,6 +83,9 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         messages = {
+            "iso_date": "Use a valid calendar date in YYYY-MM-DD format.",
+            "date_order": "start_date must not be after end_date.",
+            "literal_error": "Use one of the documented options.",
             "missing": "This field is required.",
             "extra_forbidden": "This field is not allowed.",
             "int_type": "Expected an integer.",

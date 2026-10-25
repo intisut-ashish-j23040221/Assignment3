@@ -1,40 +1,32 @@
-# PHAS FastAPI backend - Phase 1
+# PHAS FastAPI backend - Phase 2
 
-This directory contains the HTTP foundation only: application creation, validated settings,
-health checks, CORS, safe JSON errors, OpenAPI and automated tests. It loads no datasets or models.
+The backend now serves verified historical air-quality data from the supplied A2 processed CSV.
+It includes the Phase 1 application factory, configuration, CORS, safe JSON errors and health checks.
+It provides no live-data feed, future forecast, model inference or server-side health-profile storage.
 
 ## Windows setup
 
-Use Python 3.13. The verified interpreter on Issac's machine is Python 3.13.5.
-The Python launcher may not detect an installed interpreter; the full path below works on this machine.
-
-Run from PowerShell:
+Use Python 3.13. Python 3.13.5 was verified on this machine. From PowerShell:
 
 ~~~powershell
 Set-Location "C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend"
-$phase1Python = "C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe"
-& $phase1Python --version
-& $phase1Python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
-~~~
-
-Other team members should replace the interpreter and repository paths with their own.
-Calling the environment's Python directly avoids PowerShell activation-policy issues.
-Do not copy an existing .venv between machines.
-
-For the test and development tools, install the development lock instead:
-
-~~~powershell
+$phase2Python = "C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe"
+& $phase2Python --version
+& $phase2Python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock
 .\.venv\Scripts\python.exe -m pip check
 ~~~
 
-The development lock includes the runtime dependencies at the same pinned versions.
-pyproject.toml declares direct dependencies; the lock files pin transitive dependencies and hashes.
-No global or A2 packages are needed.
+The existing Phase 1 environment can be reused; Phase 2 adds no dependencies.
+Runtime-only installations use requirements.lock instead. Development dependencies include runtime
+dependencies plus pytest, Ruff and pip-tools. TestClient uses the locked httpx2 version expected by
+the installed Starlette. Do not copy virtual environments between machines.
 
-If the sandbox rejects temporary-file access during installation, use a writable task-local
-temporary directory for that PowerShell session, then retry:
+The Python launcher did not list the installed interpreter during verification, so use the full
+interpreter path if needed. Teammates should substitute their own repository/interpreter paths.
+Calling .venv's Python directly avoids PowerShell activation-policy issues.
+
+If a sandbox denies its default temporary directory, create a task-local temporary directory and retry:
 
 ~~~powershell
 New-Item -ItemType Directory -Force .cache\tmp | Out-Null
@@ -42,176 +34,149 @@ $env:TEMP = (Resolve-Path .cache\tmp).Path
 $env:TMP = $env:TEMP
 ~~~
 
-Normal local installations should not need this workaround. The .cache directory is ignored.
-
 ## Configuration
 
-Defaults work without a .env file. To customize them:
-
-~~~powershell
-Copy-Item .env.example .env
-~~~
+Defaults work without .env. Copy .env.example to .env only when customization is needed.
+Process environment variables override .env, which overrides defaults.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | PHAS_APP_NAME | PHAS API | OpenAPI title |
-| PHAS_ENVIRONMENT | development | development, test or production label |
-| PHAS_CORS_ORIGINS | localhost:5173 and 127.0.0.1:5173 HTTP origins | Browser origin allowlist |
+| PHAS_ENVIRONMENT | development | development/test/production label |
+| PHAS_CORS_ORIGINS | localhost:5173 and 127.0.0.1:5173 HTTP origins | Explicit browser allowlist |
+| PHAS_DATA_PATH | assets/data/processed_daily_aqi_2021_2023.csv | Approved CSV location |
 
-CORS origins use a JSON array, for example:
-PHAS_CORS_ORIGINS='["http://localhost:5173","http://127.0.0.1:5173"]'
+Relative data paths and .env resolve from backend/, regardless of working directory.
+PHAS_CORS_ORIGINS is a JSON array of exact HTTP(S) origins, without paths/trailing slashes.
+Invalid settings fail startup. The environment label does not change readiness or enable models.
+A custom data path must point to bytes matching the approved provenance checksum.
 
-Each origin must include its scheme and optional port, without a path or trailing slash.
-Process environment values override .env, which overrides defaults.
-The .env path is resolved relative to this backend directory, regardless of the launch directory.
-Invalid settings fail startup. Debug tracebacks remain disabled in every environment.
-The environment label does not select a model, change readiness or provide a deployment configuration.
+## Development server
 
-## Run the development server
-
-From the backend directory:
+From backend/:
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
 ~~~
 
-Open http://127.0.0.1:8000/docs for Swagger UI, or
-http://127.0.0.1:8000/openapi.json for the schema.
-Swagger UI loads its JavaScript and CSS from FastAPI's default CDN; browser internet access is required.
-Use Ctrl+C to stop the server. --reload is for development only.
+Open http://127.0.0.1:8000/docs or http://127.0.0.1:8000/openapi.json.
+Swagger UI uses FastAPI's default CDN and requires browser internet access.
+Use Ctrl+C to stop. --reload is for development only; restart after changing dataset assets or .env.
+If port 8000 is occupied, choose another port and update the frontend API base URL.
 
-If port 8000 is occupied, select another port and update the frontend API base URL accordingly.
-CORS origins refer to the frontend origin, not the backend port.
+## Endpoints
 
-## Phase 1 endpoints
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /health/live | HTTP process liveness |
+| GET | /health/ready | Data/model readiness |
+| GET | /api/v1/metadata | Coverage, columns, provenance, quality and capabilities |
+| GET | /api/v1/locations | Supported states and coverage |
+| GET | /api/v1/air-quality/{location_id}/latest | Latest available historical daily record |
+| GET | /api/v1/air-quality/{location_id}/history | Inclusive date filter; daily/monthly/yearly aggregates |
 
-### GET /health/live
+Locations: california, illinois, new-york, texas. Coverage: 2021-01-01 to 2023-12-31.
 
-200 response:
+Normal Phase 2 startup gives /health/live 200 and /health/ready 503: data is ready, while models
+remain not_configured. This is intentional. If the CSV or provenance fails verification, the server
+keeps liveness available, logs a safe failure code and returns 503 from affected data routes.
+There is no fallback dataset.
 
-~~~json
-{"status":"alive"}
-~~~
+See docs/api-contract.md for complete request parameters, actual response examples and error behavior.
+See docs/data-provenance.md and assets/data/provenance.json for the exact source/checksums and limitations.
+docs/phase1-verification.md preserves the historical Phase 1 record.
 
-This reports that the HTTP process is responding.
+## Data logic and review order
 
-### GET /health/ready
+1. core/config.py resolves the approved dataset path.
+2. main.py lifespan loads provenance and the CSV once; it sets readiness from actual loading results.
+3. services/historical_data.py checks the exact checksum, schema, rows, unique keys and coverage.
+4. Records are indexed as immutable per-state tuples. API requests never modify source records.
+5. schemas/air_quality.py validates query dates/granularity and declares public response types.
+6. Routers call the service through api/dependencies.py; no data processing lives in the frontend.
+7. History filters real days first, then creates calendar buckets. Summaries use all daily rows.
+8. Metadata reports processed-data limitations and leaves model/forecast capabilities false.
 
-Phase 1 deliberately returns 503:
+The standard library handles this 4,380-row dataset without pandas or new package installations.
+There is no new cleaning, AQI calculation, unit conversion, interpolation or forecasting.
+The SHA-256 guard prevents an unreviewed CSV from being served.
+.gitattributes preserves the CSV's exact bytes across Windows Git checkouts.
 
-~~~json
-{
-  "error": {
-    "code": "services_not_ready",
-    "message": "Required application components are not ready.",
-    "details": [
-      {"field":"data","message":"not_configured"},
-      {"field":"models","message":"not_configured"}
-    ],
-    "request_id": "<server-generated-id>"
-  }
-}
-~~~
+The health/router tests were retained, with expected readiness and OpenAPI path assertions updated
+for the additional historical routes. Test-only validation/failure probes never enter the production API.
 
-This is the expected foundation state. Data and model readiness will be set only when future services
-are initialized and verified. There is no environment switch that pretends these services exist.
+## Validation, errors and CORS
 
-The documented future-ready 200 response is:
+APIModel uses strict fields, rejects extras and disallows NaN/infinity.
+History dates accept only valid YYYY-MM-DD calendar dates and must fit location coverage.
+Responses use the shared error envelope with X-Request-ID. Input values, exception text and local
+paths are not exposed in API error messages.
 
-~~~json
-{"status":"ready","data":"ready","models":"ready"}
-~~~
+Allowed origins can use GET/POST with Content-Type and read X-Request-ID; credentials are disabled.
+POST preflight permission does not create prediction routes. Disallowed origins receive no CORS
+authorization. CORS is not authentication. Starlette handles OPTIONS preflight with its native response.
 
-An application response carries X-Request-ID. Error bodies contain the same ID.
-Unknown routes return JSON 404; unsupported route methods return JSON 405 with Allow preserved.
-Input failures use 422; unexpected failures use a safe 500 response.
-The shared require_json dependency returns 415 when attached to a JSON route with another content type.
-There are no production POST, historical-data or prediction routes in Phase 1.
-
-## CORS and validation
-
-Allowed frontend origins can make GET/POST requests using Content-Type and can read X-Request-ID.
-Credentials are disabled. POST preflight permission does not create a POST route.
-Disallowed origins receive no Access-Control-Allow-Origin authorization; CORS is a browser mechanism,
-not authentication. OPTIONS preflight is handled by Starlette and uses its native OK/error response.
-
-APIModel uses strict JSON field types, rejects extra fields and disallows NaN/infinity.
-Request validation errors expose field names and safe messages, not input values or validator context.
-Unexpected error logs contain only the exception type and request ID. Expected AppError messages
-must be reviewed public text; never place user input in them.
-
-## Review the code
-
-| Component | Purpose and review question |
-| --- | --- |
-| app/main.py | Factory and lifespan. Can you explain initialization, shutdown and middleware order? |
-| app/core/config.py | Validates environment settings. Can you explain JSON CORS lists and precedence? |
-| app/core/errors.py | Maps expected, HTTP, validation and unexpected failures into the error contract. |
-| app/core/middleware.py | Generates request IDs and handles failures without reading profile bodies. |
-| app/api/routers/health.py | Small routes delegate readiness decisions instead of loading assets. |
-| app/api/dependencies.py | Supplies runtime state and a reusable JSON content-type check. |
-| app/schemas/ | Declares strict public response contracts. |
-| app/services/readiness.py | Separates responding HTTP from verified application dependencies. |
-| tests/ | Exercises lifecycle, configuration, HTTP errors, CORS, docs and actual Uvicorn startup. |
-
-Read the tests alongside each component. In particular, explain why readiness is 503 while liveness
-is 200, why string booleans are rejected, and why CORS wraps the request/error middleware.
-Test-only input and failure routes are constructed inside tests and never registered by create_app.
-
-Students remain responsible for understanding and reviewing the code and documenting AI assistance
-in accordance with the assignment brief. This README is setup documentation, not the submission report.
-
-## Verify
+## Independent verification
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .
 .\.venv\Scripts\python.exe -m pip check
+Get-FileHash .\assets\data\processed_daily_aqi_2021_2023.csv -Algorithm SHA256
 ~~~
 
-The suite starts a short-lived real Uvicorn server on a free loopback port and shuts it down.
-It uses temporary probe routes for error validation, with no fabricated production data or predictions.
-Configuration tests use temporary .env files and do not overwrite the developer's file.
+Expected CSV hash:
+d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24
 
-For a manual HTTP check while the development server runs:
+With Uvicorn running:
 
 ~~~powershell
 curl.exe -i http://127.0.0.1:8000/health/live
 curl.exe -i http://127.0.0.1:8000/health/ready
-curl.exe -i -H "Origin: http://localhost:5173" http://127.0.0.1:8000/health/live
+curl.exe -s http://127.0.0.1:8000/api/v1/metadata
+curl.exe -s http://127.0.0.1:8000/api/v1/locations
+curl.exe -s http://127.0.0.1:8000/api/v1/air-quality/california/latest
+curl.exe -s "http://127.0.0.1:8000/api/v1/air-quality/california/history?start_date=2021-12-30&end_date=2022-01-01&granularity=monthly"
 ~~~
 
-Open /docs, expand both health operations and use Try it out. Expect 200 for live and 503 for ready.
-Check that an unsupported POST to /health/live gives 405 rather than creating any data.
+Try date boundaries, another state and an invalid date in /docs.
+For the partial-month example, expect bucket means 45.5 and 55 with counts 2 and 1;
+the overall mean is approximately 48.6667, based on three daily observations.
 
-## Updating locks deliberately
+Tests use the genuine packaged CSV for records and HTTP behavior. Explicitly synthetic temporary
+fixtures are confined to tests for gaps and malformed data. A short-lived Uvicorn server exercises
+the same factory over loopback HTTP and shuts down after verification.
 
-Only update dependencies when a reviewed change requires it. From this environment:
+## Dependency maintenance
+
+Direct ranges live in pyproject.toml. Keep the reviewed lock files for reproducible installs.
+Phase 2 changed the project version/description but did not change dependencies or locks.
+For an intentional future dependency change:
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-build-isolation --output-file requirements.lock pyproject.toml
 .\.venv\Scripts\python.exe -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-build-isolation --extra dev --constraint requirements.lock --output-file requirements-dev.lock pyproject.toml
 ~~~
 
-Use --upgrade only for an intentional dependency refresh. Reinstall and rerun checks afterwards.
-These locks target the verified Python 3.13 Windows environment. Future model dependencies require
-Cheng Wei's separately verified environment and are not installed in Phase 1.
+Rerun installation and checks after reviewed updates. Model dependencies require Cheng Wei's
+separate compatibility verification; they are absent here.
 
-## Team boundaries and next phases
+## Team and submission boundaries
 
-Issac owns FastAPI, validation and backend tests. Boon Pin owns React/D3 and browser behavior.
-Cheng Wei owns model loading, inference and preprocessing/postprocessing. Ashish owns team integration.
-Later historical services and model providers connect through services/dependencies without changing
-the frontend files here. Future resources can use /api/v1; no speculative empty routers are added now.
+Issac owns FastAPI/data APIs and backend tests. Boon Pin owns React/D3. Cheng Wei owns model
+loading, preprocessing, inference and postprocessing. Ashish coordinates system integration.
 
-Keep .venv, .cache, .env and test caches out of Git and submission ZIPs.
-Review changes on feature/fastapi-backend. No commit, push or merge is part of this Phase 1 work.
+Review and understand each component and acknowledge AI assistance according to the assignment brief.
+Use this README for setup, and place substantive system explanations/evidence in the main report.
 
-## Technical references
+Keep .venv, .cache, .env and test caches out of Git/submission ZIPs.
+Remain on feature/fastapi-backend. Phase 2 work includes no commit, push, merge or Phase 3 implementation.
 
-- [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/)
-- [FastAPI exception handling](https://fastapi.tiangolo.com/tutorial/handling-errors/)
-- [FastAPI CORS](https://fastapi.tiangolo.com/tutorial/cors/)
-- [FastAPI testing](https://fastapi.tiangolo.com/tutorial/testing/)
-- [Pydantic settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/)
+## References
+
+- FastAPI lifespan: https://fastapi.tiangolo.com/advanced/events/
+- FastAPI query models: https://fastapi.tiangolo.com/tutorial/query-param-models/
+- FastAPI errors: https://fastapi.tiangolo.com/tutorial/handling-errors/
+- FastAPI testing: https://fastapi.tiangolo.com/tutorial/testing/
+- Dataset and preprocessing source: the A2 archive and notebook recorded in docs/data-provenance.md.

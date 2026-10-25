@@ -1,0 +1,49 @@
+{
+  "dataset_id": "phas-a2-processed-daily-aqi-2021-2023",
+  "csv_sha256": "d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+  "archive_path": "C:\\Users\\ASUS\\Downloads\\Assignment-2-BoonPin_DataProcessing (4).zip",
+  "archive_name": "Assignment-2-BoonPin_DataProcessing (4).zip",
+  "archive_sha256": "0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9",
+  "archive_member": "Assignment-2-BoonPin_DataProcessing/processed_data/processed_daily_aqi_2021_2023.csv",
+  "processing_notebook": "Assignment-2-BoonPin_DataProcessing/AQI_2021_2023.ipynb",
+  "expected_row_count": 4380,
+  "locations": [
+    {
+      "id": "california",
+      "name": "California",
+      "row_count": 1095,
+      "start_date": "2021-01-01",
+      "end_date": "2023-12-31"
+    },
+    {
+      "id": "illinois",
+      "name": "Illinois",
+      "row_count": 1095,
+      "start_date": "2021-01-01",
+      "end_date": "2023-12-31"
+    },
+    {
+      "id": "new-york",
+      "name": "New York",
+      "row_count": 1095,
+      "start_date": "2021-01-01",
+      "end_date": "2023-12-31"
+    },
+    {
+      "id": "texas",
+      "name": "Texas",
+      "row_count": 1095,
+      "start_date": "2021-01-01",
+      "end_date": "2023-12-31"
+    }
+  ],
+  "limitations": [
+    "Processed historical state-level aggregates, not live observations or city/station readings.",
+    "Notebook applies pollutant-specific upper capping at Q3 + 3*IQR and clips negative concentrations.",
+    "Missing measurements were forward-filled then backward-filled within state; per-cell imputation flags are absent.",
+    "The notebook derives AQI using EPA-style breakpoints, including revised PM2.5 breakpoints; values are project-derived, not certified official daily AQI.",
+    "Raw source data are absent from the supplied archive, so original measurement units, averaging periods and preprocessing cannot be independently reproduced.",
+    "No hourly records, weather features, CO readings, current observations or future forecasts are available.",
+    "Completeness of the processed CSV does not establish completeness or scientific validity of the raw observations."
+  ]
+}

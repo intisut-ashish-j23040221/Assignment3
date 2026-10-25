@@ -18,6 +18,13 @@ class Settings(BaseSettings):
         extra="forbid",
     )
 
+    data_path: Path = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2023.csv"
+
+    @field_validator("data_path")
+    @classmethod
+    def resolve_data_path(cls, value: Path) -> Path:
+        return value if value.is_absolute() else BACKEND_DIR / value
+
     app_name: str = Field(default="PHAS API", min_length=1, max_length=80)
     environment: Literal["development", "test", "production"] = "development"
     cors_origins: list[str] = Field(

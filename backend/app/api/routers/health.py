@@ -22,7 +22,10 @@ def live() -> LiveResponse:
     "/ready",
     response_model=ReadyResponse,
     summary="Check application dependency readiness",
-    description="Returns 503 in Phase 1 because data and models are not configured.",
+    description=(
+        "Returns 503 until both data and model dependencies are ready. "
+        "Models are absent in Phase 2."
+    ),
     responses={503: {"model": ErrorResponse, "description": "Dependencies are not ready"}},
 )
 def ready(state: Annotated[ReadinessState, Depends(get_readiness)]) -> ReadyResponse:
