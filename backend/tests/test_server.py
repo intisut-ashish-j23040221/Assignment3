@@ -43,6 +43,8 @@ def test_uvicorn_startup_http_and_shutdown() -> None:
             assert set(client.get("/openapi.json").json()["paths"]) == {
                 "/health/live",
                 "/health/ready",
+                "/api/v1/predictions/aqi",
+                "/api/v1/advisories",
                 "/api/v1/metadata",
                 "/api/v1/locations",
                 "/api/v1/air-quality/{location_id}/latest",
@@ -58,6 +60,31 @@ def test_uvicorn_startup_http_and_shutdown() -> None:
             )
             assert history.status_code == 200
             assert history.json()["summary"]["mean_aqi"] == 62.0
+            for path, payload in [
+                ("/api/v1/predictions/aqi", {"location_id": "california", "date": "2021-01-01"}),
+                (
+                    "/api/v1/advisories",
+                    {
+                        "location_id": "california",
+                        "date": "2021-01-01",
+                        "profile": {
+                            "age_years": 42,
+                            "is_female": False,
+                            "is_obese": False,
+                            "has_asthma": True,
+                            "has_copd": False,
+                            "has_heart_disease": False,
+                            "has_hypertension": False,
+                            "has_diabetes": False,
+                            "is_current_smoker": False,
+                        },
+                    },
+                ),
+            ]:
+                response = client.post(path, json=payload)
+                assert response.status_code == 503
+                assert response.json()["error"]["code"] == "model_unavailable"
+                assert response.headers["cache-control"] == "no-store"
             preflight = client.options(
                 "/health/live",
                 headers={

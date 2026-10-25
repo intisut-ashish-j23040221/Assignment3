@@ -8,6 +8,7 @@ from app.schemas.air_quality import (
     DatasetInfo,
     DatasetSource,
     MetadataResponse,
+    ModelInfo,
 )
 from app.schemas.common import ErrorResponse
 from app.services.historical_data import CATEGORIES, POLLUTANTS, column_metadata
@@ -21,7 +22,8 @@ router = APIRouter(prefix="/api/v1", tags=["Metadata"])
     summary="Describe coverage, provenance, units and available capabilities",
     description=(
         "If provenance is available but the CSV fails validation, returns 200 with dataset status "
-        "unavailable, historical_data=false, null quality and a warning. Never claims models exist."
+        "unavailable, historical_data=false, null quality and a warning. "
+        "Provider status is explicit."
     ),
     responses={503: {"model": ErrorResponse, "description": "Dataset provenance unavailable"}},
 )
@@ -31,6 +33,8 @@ def metadata(request: Request) -> MetadataResponse:
     if manifest is None:
         raise AppError(503, "data_unavailable", "Dataset provenance is unavailable.")
     failure = request.app.state.data_failure
+    binding = request.app.state.model_binding
+    prediction_ready = service is not None and binding.status == "ready"
     return MetadataResponse(
         dataset=DatasetInfo(
             id=manifest.dataset_id,
@@ -52,7 +56,15 @@ def metadata(request: Request) -> MetadataResponse:
         pollutant_units={key: values[2] for key, values in POLLUTANTS.items()},
         categories=list(CATEGORIES),
         granularities=["daily", "monthly", "yearly"],
-        capabilities=Capabilities(historical_data=service is not None),
+        capabilities=Capabilities(
+            historical_data=service is not None,
+            historical_aqi_estimation=prediction_ready,
+            personalized_advisories=prediction_ready,
+        ),
+        models=ModelInfo(
+            status=binding.status,
+            bundle_version=binding.metadata.bundle_version if binding.status == "ready" else None,
+        ),
         quality=service.quality() if service is not None else None,
         limitations=manifest.limitations,
         warnings=[failure.public_message] if failure is not None else [],

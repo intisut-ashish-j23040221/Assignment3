@@ -1,1 +1,1 @@
-"""Historical data and application readiness services; inference is outside Phase 2."""
+"""Historical data, readiness and stateless prediction orchestration."""

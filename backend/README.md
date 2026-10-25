@@ -1,8 +1,9 @@
-# PHAS FastAPI backend - Phase 2
+# PHAS FastAPI backend - Phase 3A
 
 The backend now serves verified historical air-quality data from the supplied A2 processed CSV.
 It includes the Phase 1 application factory, configuration, CORS, safe JSON errors and health checks.
-It provides no live-data feed, future forecast, model inference or server-side health-profile storage.
+It now includes strict prediction/advisory POST contracts. The default provider is unavailable and
+returns 503; there is no real model implementation, future forecast or profile persistence.
 
 ## Windows setup
 
@@ -10,14 +11,14 @@ Use Python 3.13. Python 3.13.5 was verified on this machine. From PowerShell:
 
 ~~~powershell
 Set-Location "C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend"
-$phase2Python = "C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe"
-& $phase2Python --version
-& $phase2Python -m venv .venv
+$phase3Python = "C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe"
+& $phase3Python --version
+& $phase3Python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock
 .\.venv\Scripts\python.exe -m pip check
 ~~~
 
-The existing Phase 1 environment can be reused; Phase 2 adds no dependencies.
+The existing environment can be reused; Phase 3A adds no dependencies.
 Runtime-only installations use requirements.lock instead. Development dependencies include runtime
 dependencies plus pytest, Ruff and pip-tools. TestClient uses the locked httpx2 version expected by
 the installed Starlette. Do not copy virtual environments between machines.
@@ -74,15 +75,18 @@ If port 8000 is occupied, choose another port and update the frontend API base U
 | GET | /api/v1/locations | Supported states and coverage |
 | GET | /api/v1/air-quality/{location_id}/latest | Latest available historical daily record |
 | GET | /api/v1/air-quality/{location_id}/history | Inclusive date filter; daily/monthly/yearly aggregates |
+| POST | /api/v1/predictions/aqi | Historical prediction contract; default 503 |
+| POST | /api/v1/advisories | Strict adult-profile advisory contract; default 503 |
 
 Locations: california, illinois, new-york, texas. Coverage: 2021-01-01 to 2023-12-31.
 
-Normal Phase 2 startup gives /health/live 200 and /health/ready 503: data is ready, while models
+Normal Phase 3A startup gives /health/live 200 and /health/ready 503: data is ready, while models
 remain not_configured. This is intentional. If the CSV or provenance fails verification, the server
 keeps liveness available, logs a safe failure code and returns 503 from affected data routes.
 There is no fallback dataset.
 
-See docs/api-contract.md for complete request parameters, actual response examples and error behavior.
+See docs/api-contract.md for historical parameters/examples. See docs/prediction-api.md for exact
+POST contracts and docs/model-handoff.md for Cheng Wei's provider interface and acceptance evidence.
 See docs/data-provenance.md and assets/data/provenance.json for the exact source/checksums and limitations.
 docs/phase1-verification.md preserves the historical Phase 1 record.
 
@@ -151,7 +155,7 @@ the same factory over loopback HTTP and shuts down after verification.
 ## Dependency maintenance
 
 Direct ranges live in pyproject.toml. Keep the reviewed lock files for reproducible installs.
-Phase 2 changed the project version/description but did not change dependencies or locks.
+Phase 3A changed the project version/description but did not change dependencies or locks.
 For an intentional future dependency change:
 
 ~~~powershell
@@ -171,7 +175,8 @@ Review and understand each component and acknowledge AI assistance according to 
 Use this README for setup, and place substantive system explanations/evidence in the main report.
 
 Keep .venv, .cache, .env and test caches out of Git/submission ZIPs.
-Remain on feature/fastapi-backend. Phase 2 work includes no commit, push, merge or Phase 3 implementation.
+Remain on feature/fastapi-backend. Work stops at Phase 3A; no real provider/Phase 3B implementation,
+commit, push or merge is included.
 
 ## References
 
@@ -180,3 +185,34 @@ Remain on feature/fastapi-backend. Phase 2 work includes no commit, push, merge 
 - FastAPI errors: https://fastapi.tiangolo.com/tutorial/handling-errors/
 - FastAPI testing: https://fastapi.tiangolo.com/tutorial/testing/
 - Dataset and preprocessing source: the A2 archive and notebook recorded in docs/data-provenance.md.
+
+
+## Phase 3A review and default POST check
+
+1. Review schemas/prediction.py: all nine profile fields are required; age is an integer 18-85.
+2. Review inference/contracts.py: EnvironmentInput contains only historical geography/date and the
+   ten native pollutant measurements. Target AQI/category/alert fields are absent.
+3. Review services/prediction.py: exact historical lookup happens before provider invocation.
+4. Review inference/lifecycle.py: one validated metadata snapshot and one shared call lock.
+5. Review core/middleware.py: prediction/advisory responses, including errors, use no-store.
+6. Review tests/provider_fakes.py only as synthetic contract scaffolding, never a runtime provider.
+
+A valid AQI request returns 503 model_unavailable in the shipped application:
+
+~~~powershell
+$phase3Body = '{"location_id":"california","date":"2021-01-01"}'
+try {
+    Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/predictions/aqi -ContentType application/json -Body $phase3Body
+} catch {
+    $_.Exception.Response.StatusCode
+    $_.ErrorDetails.Message
+}
+~~~
+
+This catches the expected 503 in Windows PowerShell and PowerShell 7. Swagger Try it out is another
+option. No fake successful production response is provided. Successful contract cases are tested
+with isolated synthetic providers.
+
+The health profile exists only for request processing; no database, cache or profile/result history
+is created. Neither the bridge nor its error handling logs profile values. Cheng Wei's future provider
+must follow the same rule. Review/explain the code and document AI assistance under the assignment brief.

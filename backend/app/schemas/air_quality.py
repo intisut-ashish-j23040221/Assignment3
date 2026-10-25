@@ -144,16 +144,16 @@ class DataQuality(APIModel):
 
 class Capabilities(APIModel):
     historical_data: bool
-    historical_aqi_estimation: Literal[False] = False
-    personalized_advisories: Literal[False] = False
+    historical_aqi_estimation: bool = False
+    personalized_advisories: bool = False
     future_forecasting: Literal[False] = False
     hourly_data: Literal[False] = False
     profile_persistence: Literal[False] = False
 
 
 class ModelInfo(APIModel):
-    status: Literal["not_configured"] = "not_configured"
-    bundle_version: None = None
+    status: Literal["not_configured", "unavailable", "ready"] = "not_configured"
+    bundle_version: str | None = None
     evaluation_metrics: None = None
 
 

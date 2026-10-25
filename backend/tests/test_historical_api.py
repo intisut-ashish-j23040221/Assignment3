@@ -210,7 +210,12 @@ def test_openapi_documents_all_four_data_endpoints(client: TestClient) -> None:
         "/api/v1/air-quality/{location_id}/latest",
         "/api/v1/air-quality/{location_id}/history",
     }
-    assert set(schema["paths"]) == expected | {"/health/live", "/health/ready"}
+    assert set(schema["paths"]) == expected | {
+        "/health/live",
+        "/health/ready",
+        "/api/v1/predictions/aqi",
+        "/api/v1/advisories",
+    }
     for path in expected:
         operation = schema["paths"][path]["get"]
         assert "application/json" in operation["responses"]["200"]["content"]
@@ -220,4 +225,4 @@ def test_openapi_documents_all_four_data_endpoints(client: TestClient) -> None:
     assert params["start_date"]["required"] is True
     assert params["end_date"]["required"] is True
     assert params["granularity"]["schema"]["enum"] == ["daily", "monthly", "yearly"]
-    assert all(set(methods) == {"get"} for methods in schema["paths"].values())
+    assert all(set(schema["paths"][path]) == {"get"} for path in expected)

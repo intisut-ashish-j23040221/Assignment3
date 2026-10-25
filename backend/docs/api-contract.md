@@ -1,8 +1,9 @@
-# Phase 2 historical API contracts
+# Historical API contracts (Phase 2)
 
 All four resources use GET and are documented at /docs and /openapi.json.
 They return JSON, include X-Request-ID, and never represent live observations or model predictions.
-The existing health checks remain; POST inference belongs to Phase 3.
+The health checks remain. Phase 3A POST bridge contracts are documented in prediction-api.md;
+its default provider returns 503 and implements no real inference.
 
 ## GET /api/v1/metadata
 

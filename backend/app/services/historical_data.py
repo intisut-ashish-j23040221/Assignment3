@@ -255,6 +255,28 @@ class HistoricalDataService:
             )
         return records
 
+    def record_on(self, location_id: str, day: date) -> HistoricalRecord:
+        """Exact historical lookup; never substitute the latest or a neighboring day."""
+        records = self.location_records(location_id)
+        if day < records[0].date or day > records[-1].date:
+            raise AppError(
+                422,
+                "date_out_of_coverage",
+                "Requested date must fall within location coverage.",
+                [
+                    ErrorDetail(
+                        field="body.date",
+                        message=f"Available dates: {records[0].date} through {records[-1].date}.",
+                    )
+                ],
+            )
+        for record in records:
+            if record.date == day:
+                return record
+        raise AppError(
+            404, "historical_record_not_found", "No historical record exists for this date."
+        )
+
     def locations(self) -> list[Location]:
         return [
             Location(

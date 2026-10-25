@@ -28,6 +28,11 @@ class RequestContextMiddleware:
                 response_started = True
                 headers = list(message.get("headers", []))
                 headers.append((b"x-request-id", request_id.encode("ascii")))
+                if scope.get("path") in {"/api/v1/predictions/aqi", "/api/v1/advisories"}:
+                    headers = [
+                        (key, value) for key, value in headers if key.lower() != b"cache-control"
+                    ]
+                    headers.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": headers}
             await send(message)
 

@@ -24,7 +24,7 @@ def live() -> LiveResponse:
     summary="Check application dependency readiness",
     description=(
         "Returns 503 until both data and model dependencies are ready. "
-        "Models are absent in Phase 2."
+        "Phase 3A has no real provider."
     ),
     responses={503: {"model": ErrorResponse, "description": "Dependencies are not ready"}},
 )

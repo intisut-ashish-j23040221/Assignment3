@@ -1,10 +1,14 @@
-"""Access runtime services and enforce JSON bodies for future POST routes."""
+"""Access runtime services and enforce JSON bodies for POST routes."""
 
-from fastapi import Request
+from typing import Annotated
+
+from fastapi import Depends, Request
 
 from app.core.errors import AppError
+from app.inference.lifecycle import ProviderBinding
 from app.schemas.common import ErrorDetail
 from app.services.historical_data import HistoricalDataService
+from app.services.prediction import PredictionService
 from app.services.readiness import ReadinessState
 
 
@@ -30,3 +34,15 @@ def get_historical_data(request: Request) -> HistoricalDataService:
             [ErrorDetail(field="dataset", message=failure.public_message)] if failure else [],
         )
     return service
+
+
+def get_model_binding(request: Request) -> ProviderBinding:
+    """Override this dependency only in isolated contract tests."""
+    return request.app.state.model_binding
+
+
+def get_prediction_service(
+    data: Annotated[HistoricalDataService, Depends(get_historical_data)],
+    binding: Annotated[ProviderBinding, Depends(get_model_binding)],
+) -> PredictionService:
+    return PredictionService(data, binding)
