@@ -78,12 +78,19 @@ class PredictionService:
             estimated_aqi=result.estimated_aqi,
             reference_aqi=record.aqi,
             model_version=result.model_version,
-            warnings=[HISTORICAL_WARNING],
+            warnings=[HISTORICAL_WARNING, *self.binding.metadata.limitations],
         )
 
     def advisory(self, request: AdvisoryRequest) -> AdvisoryResponse:
         record = self.data.record_on(request.location_id, request.date)
         environment = self._environment(request.location_id, record)
+        if self.binding.status == "ready" and not self.binding.metadata.supports_advisories:
+            raise AppError(
+                503,
+                "advisory_unavailable",
+                "Personalized advisories are unavailable: A2 exposure labels and advice "
+                "are inconsistent with the trained clusters.",
+            )
         result = self._invoke(
             lambda: self.binding.provider.predict_advisory(request.profile, environment),
             AdvisoryResult,

@@ -1,0 +1,179 @@
+{
+  "inspection": {
+    "environment": {
+      "python": "3.13.5 (tags/v3.13.5:6cb20a2, Jun 11 2025, 16:15:46) [MSC v.1943 64 bit (AMD64)]",
+      "sklearn": "1.9.0",
+      "numpy": "2.4.6",
+      "pandas": "3.0.3",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0"
+    },
+    "artifacts": {
+      "daily_aqi_regressor": {
+        "type": "sklearn.pipeline.Pipeline",
+        "features": [
+          "NO2_CONC_PPB",
+          "OZONE_CONC_PPM",
+          "PM10_CONC_UGM3",
+          "PM25_CONC_UGM3",
+          "SO2_CONC_PPB",
+          "NO2_MAX_PPB",
+          "OZONE_MAX_PPM",
+          "PM10_MAX_UGM3",
+          "PM25_MAX_UGM3",
+          "SO2_MAX_PPB",
+          "MONTH",
+          "DAY_OF_WEEK",
+          "DAY_OF_YEAR",
+          "IS_WEEKEND",
+          "STATE_Illinois",
+          "STATE_New York",
+          "STATE_Texas"
+        ],
+        "steps": [
+          [
+            "scaler",
+            "StandardScaler"
+          ],
+          [
+            "gb",
+            "GradientBoostingRegressor"
+          ]
+        ]
+      },
+      "model1_vulnerability": {
+        "type": "sklearn.calibration.CalibratedClassifierCV",
+        "features": [
+          "AGE_YEARS",
+          "IS_FEMALE",
+          "IS_OBESE",
+          "HAS_ASTHMA",
+          "HAS_COPD",
+          "HAS_HEART_DISEASE",
+          "HAS_HYPERTENSION",
+          "HAS_DIABETES",
+          "IS_CURRENT_SMOKER"
+        ],
+        "classes": [
+          0,
+          1
+        ],
+        "calibration": "isotonic",
+        "estimator": "HistGradientBoostingClassifier"
+      },
+      "multimodal_kmeans": {
+        "type": "builtins.dict",
+        "contents": {
+          "scaler": "sklearn.preprocessing._data.StandardScaler",
+          "kmeans": "sklearn.cluster._kmeans.KMeans",
+          "features": [
+            "Vulnerability_p_hat",
+            "Predicted_DAILY_AQI",
+            "Interaction_Risk_Index"
+          ]
+        }
+      }
+    },
+    "aqi": {
+      "count": 4380,
+      "min": 23.395372725554193,
+      "max": 186.98923163743277,
+      "repeat_max_difference": 0.0,
+      "all_finite": true
+    },
+    "health": {
+      "rows": 86655,
+      "columns": [
+        "HHX",
+        "SRVY_YR",
+        "AGE_YEARS",
+        "IS_FEMALE",
+        "IS_OBESE",
+        "HAS_ASTHMA",
+        "HAS_COPD",
+        "HAS_HEART_DISEASE",
+        "HAS_HYPERTENSION",
+        "HAS_DIABETES",
+        "IS_CURRENT_SMOKER",
+        "VULNERABLE_HEALTH"
+      ],
+      "age_min": 18.0,
+      "age_max": 85.0,
+      "probabilities": [
+        [
+          0.9007230370839991,
+          0.09927696291600092
+        ],
+        [
+          0.8239362365821075,
+          0.17606376341789248
+        ]
+      ]
+    },
+    "clusters": {
+      "features": [
+        "Vulnerability_p_hat",
+        "Predicted_DAILY_AQI",
+        "Interaction_Risk_Index"
+      ],
+      "scaler_features": [
+        "Vulnerability_p_hat",
+        "Predicted_DAILY_AQI",
+        "Interaction_Risk_Index"
+      ],
+      "centers": [
+        [
+          0.460795394910568,
+          137.02720678532967,
+          61.39234306882378
+        ],
+        [
+          0.17627525570473218,
+          52.34143212400267,
+          9.021312172648939
+        ],
+        [
+          0.44110119088846167,
+          54.121416542762645,
+          23.621927857213887
+        ],
+        [
+          0.1955400192932453,
+          126.28837838605753,
+          23.945396003180935
+        ]
+      ],
+      "n_samples": 25000
+    }
+  },
+  "numerical_audit": {
+    "aqi_reconstructed_test_split": {
+      "count": 657,
+      "mae": 0.878819705137198,
+      "rmse": 2.945295574348844,
+      "r2": 0.9934159256907964
+    },
+    "classifier_reconstructed_test_split": {
+      "count": 12999,
+      "auc": 0.7820525344724676,
+      "brier": 0.10919363493256572,
+      "min": 0.025531266087581522,
+      "max": 1.0,
+      "repeat_max_difference": 0.0
+    },
+    "centroid_map_matches": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true
+    }
+  },
+  "interpretation": "Reconstructed original random splits, not a new independent evaluation. Model/CSV training correspondence beyond available code is not established.",
+  "notebook_aqi_claims": {
+    "mae": 0.2972,
+    "rmse": 0.621,
+    "r2": 0.99971
+  },
+  "label_conflict": "Cluster 2 has higher vulnerability and lower AQI than cluster 3, but the source labels cluster 2 environmental warning and cluster 3 personal sensitivity.",
+  "clustering_training": "25,000 Beta(2,5) vulnerability draws paired with sampled model AQI estimates; no linked health outcomes."
+}

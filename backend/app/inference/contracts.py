@@ -40,15 +40,19 @@ class ProviderMetadata(ProviderResult):
     aqi_model_version: Version | None = None
     bundle_version: Version | None = None
     exposure_groups: dict[GroupId, GroupLabel] = Field(default_factory=dict)
+    supports_advisories: bool = True
+    limitations: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def require_ready_contract(self) -> "ProviderMetadata":
         if self.ready and (
             self.aqi_model_version is None
             or self.bundle_version is None
-            or not self.exposure_groups
+            or (self.supports_advisories and not self.exposure_groups)
         ):
-            raise ValueError("Ready providers must declare versions and reviewed groups.")
+            raise ValueError(
+                "Ready providers must declare versions and groups for supported advisories."
+            )
         return self
 
 

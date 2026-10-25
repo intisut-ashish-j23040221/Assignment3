@@ -1,4 +1,4 @@
-"""The HTTP bridge; default production behavior is 503, without invented results."""
+"""Historical inference bridge; capabilities depend on the configured provider."""
 
 from typing import Annotated
 
@@ -34,7 +34,7 @@ Service = Annotated[PredictionService, Depends(get_prediction_service)]
     description=(
         "Uses the genuine historical location/date and ten native pollutant features. "
         "Reference AQI is comparison-only and is not passed to inference. "
-        "Phase 3A returns 503 until a real provider is integrated; it is not forecasting."
+        "Enable a2_aqi for verified A2 same-day estimation; the disabled provider returns 503."
     ),
 )
 def predict_aqi(payload: AQIPredictionRequest, service: Service) -> AQIPredictionResponse:
@@ -47,7 +47,7 @@ def predict_aqi(payload: AQIPredictionRequest, service: Service) -> AQIPredictio
     summary="Evaluate an adult profile in a historical air-quality scenario",
     description=(
         "Requires all nine adult profile fields, strict booleans and integer age 18-85. "
-        "No profile persistence. Phase 3A returns 503 until an approved provider supplies "
+        "No profile persistence. A2 currently returns advisory_unavailable (503); it cannot supply "
         "actual inference and reviewed recommendations. Responses use Cache-Control: no-store."
     ),
 )

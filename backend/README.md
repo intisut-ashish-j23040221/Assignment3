@@ -1,11 +1,35 @@
-# PHAS FastAPI backend - Phase 3A
+# PHAS FastAPI backend - Phase 3B (AQI integrated; advisory unresolved)
 
 The backend now serves verified historical air-quality data from the supplied A2 processed CSV.
 It includes the Phase 1 application factory, configuration, CORS, safe JSON errors and health checks.
 It now includes strict prediction/advisory POST contracts. The default provider is unavailable and
-returns 503; there is no real model implementation, future forecast or profile persistence.
+returns 503 unless the verified A2 AQI provider is enabled as described below.
+Real AQI estimation is implemented; personalized advisories remain unavailable due to demonstrated
+source mapping inconsistencies. There is no future forecast or profile persistence.
 
-## Windows setup
+
+## Real A2 model setup (separate environment)
+
+Keep the existing .venv for the verified foundation. In backend/, use Python 3.13 (64-bit Windows
+3.13.5 verified), create a separate model environment and install both hash-locked dependency sets:
+
+~~~powershell
+& "C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe" -m venv .venv-model
+.\.venv-model\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock -r requirements-model.lock
+.\.venv-model\Scripts\python.exe -m pip check
+$env:PHAS_MODEL_PROVIDER = "a2_aqi"
+.\.venv-model\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
+~~~
+
+Runtime-only installs combine requirements.lock with requirements-model.lock instead of the dev lock.
+No ZIP is required to run the API: the unchanged regressor is packaged in assets/models/.
+With a2_aqi and valid assets, /health/ready is 200, AQI POSTs return genuine estimates and metadata
+advertises historical_aqi_estimation=true, personalized_advisories=false. Advisory POSTs return
+503 advisory_unavailable. Readiness describes the configured AQI service, not unavailable advice.
+The default unavailable setting preserves historical-only startup and the previous bridge behavior.
+See docs/phase3b-model-integration.md for evidence, limitations and the unresolved advisory mapping.
+
+## Historical-only Windows setup
 
 Use Python 3.13. Python 3.13.5 was verified on this machine. From PowerShell:
 
@@ -42,6 +66,7 @@ Process environment variables override .env, which overrides defaults.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
+| PHAS_MODEL_PROVIDER | unavailable | unavailable or a2_aqi; enables only validated historical AQI |
 | PHAS_APP_NAME | PHAS API | OpenAPI title |
 | PHAS_ENVIRONMENT | development | development/test/production label |
 | PHAS_CORS_ORIGINS | localhost:5173 and 127.0.0.1:5173 HTTP origins | Explicit browser allowlist |
@@ -155,7 +180,8 @@ the same factory over loopback HTTP and shuts down after verification.
 ## Dependency maintenance
 
 Direct ranges live in pyproject.toml. Keep the reviewed lock files for reproducible installs.
-Phase 3A changed the project version/description but did not change dependencies or locks.
+The original runtime/development locks remain unchanged. Optional inference dependencies are
+exactly pinned in requirements-model.in and requirements-model.lock.
 For an intentional future dependency change:
 
 ~~~powershell
@@ -163,8 +189,14 @@ For an intentional future dependency change:
 .\.venv\Scripts\python.exe -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-build-isolation --extra dev --constraint requirements.lock --output-file requirements-dev.lock pyproject.toml
 ~~~
 
-Rerun installation and checks after reviewed updates. Model dependencies require Cheng Wei's
-separate compatibility verification; they are absent here.
+Rerun installation and checks after reviewed updates. The model lock can be regenerated with:
+
+~~~powershell
+.\.venv-model\Scripts\python.exe -m piptools compile --generate-hashes --output-file requirements-model.lock requirements-model.in
+~~~
+
+Do not casually upgrade model dependencies: artifact loading checks the verified core versions.
+See the model integration document for the observed training and runtime versions.
 
 ## Team and submission boundaries
 
@@ -174,9 +206,9 @@ loading, preprocessing, inference and postprocessing. Ashish coordinates system 
 Review and understand each component and acknowledge AI assistance according to the assignment brief.
 Use this README for setup, and place substantive system explanations/evidence in the main report.
 
-Keep .venv, .cache, .env and test caches out of Git/submission ZIPs.
-Remain on feature/fastapi-backend. Work stops at Phase 3A; no real provider/Phase 3B implementation,
-commit, push or merge is included.
+Keep .venv, .venv-model, .cache, .env and test caches out of Git/submission ZIPs.
+Remain on feature/fastapi-backend. Phase 3B includes the user-authorized A2 AQI integration;
+personalized advice is unresolved. No commit, push, merge or Phase 4/5 work is included.
 
 ## References
 
@@ -197,7 +229,8 @@ commit, push or merge is included.
 5. Review core/middleware.py: prediction/advisory responses, including errors, use no-store.
 6. Review tests/provider_fakes.py only as synthetic contract scaffolding, never a runtime provider.
 
-A valid AQI request returns 503 model_unavailable in the shipped application:
+With PHAS_MODEL_PROVIDER=unavailable, a valid AQI request returns 503 model_unavailable.
+With a2_aqi, the same command returns a genuine AQI estimate:
 
 ~~~powershell
 $phase3Body = '{"location_id":"california","date":"2021-01-01"}'
@@ -209,9 +242,9 @@ try {
 }
 ~~~
 
-This catches the expected 503 in Windows PowerShell and PowerShell 7. Swagger Try it out is another
-option. No fake successful production response is provided. Successful contract cases are tested
-with isolated synthetic providers.
+The catch handles a disabled/missing provider in Windows PowerShell and PowerShell 7.
+Swagger Try it out is another option. Real numerical tests run in .venv-model; synthetic
+providers remain confined to isolated contract tests.
 
 The health profile exists only for request processing; no database, cache or profile/result history
 is created. Neither the bridge nor its error handling logs profile values. Cheng Wei's future provider

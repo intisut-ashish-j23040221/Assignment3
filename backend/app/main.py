@@ -14,6 +14,7 @@ from app.api.routers.predictions import router as predictions_router
 from app.core.config import Settings
 from app.core.errors import register_exception_handlers
 from app.core.middleware import RequestContextMiddleware
+from app.inference.a2_aqi import A2AQIProvider
 from app.inference.contracts import ModelProvider
 from app.inference.lifecycle import close_provider, initialize_provider
 from app.inference.unavailable import UnavailableModelProvider
@@ -58,10 +59,10 @@ def create_app(
     settings = settings if settings is not None else Settings()
     app = FastAPI(
         title=settings.app_name,
-        version="0.3.0",
+        version="0.3.1",
         description=(
             "PHAS historical APIs and typed prediction bridge. "
-            "Phase 3A includes no real model implementation or future forecasts."
+            "Optional A2 historical AQI estimation; personalized advisories remain unavailable."
         ),
         lifespan=lifespan,
         debug=False,
@@ -72,7 +73,11 @@ def create_app(
     )
     app.state.settings = settings
     app.state.model_provider = (
-        model_provider if model_provider is not None else UnavailableModelProvider()
+        model_provider
+        if model_provider is not None
+        else (
+            A2AQIProvider() if settings.model_provider == "a2_aqi" else UnavailableModelProvider()
+        )
     )
     register_exception_handlers(app)
     app.include_router(health_router)

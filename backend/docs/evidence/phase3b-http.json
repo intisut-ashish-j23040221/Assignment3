@@ -1,0 +1,159 @@
+{
+  "live": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": null,
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "status": "alive"
+    }
+  },
+  "ready": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": null,
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "status": "ready",
+      "data": "ready",
+      "models": "ready"
+    }
+  },
+  "aqi": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "location_id": "california",
+      "date": "2021-01-01",
+      "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+      "data_kind": "processed_historical",
+      "is_live": false,
+      "warnings": [
+        "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
+        "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+        "Personalized advisories are unavailable: A2 exposure advice conflicts with cluster centroids, and clustering used simulated vulnerability scores rather than linked outcomes."
+      ],
+      "prediction_kind": "historical_same_day_estimate",
+      "estimated_aqi": 61.94636884631777,
+      "reference_aqi": 62,
+      "model_version": "a2-gb-40efcfb95ec28a468"
+    }
+  },
+  "docs": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": null,
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "contains_swagger_ui": true
+    }
+  },
+  "advisory": {
+    "status": 503,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "error": {
+        "code": "advisory_unavailable",
+        "message": "Personalized advisories are unavailable: A2 exposure labels and advice are inconsistent with the trained clusters.",
+        "details": [],
+        "request_id": "146d17ad499f4716983111ac110488d9"
+      }
+    }
+  },
+  "invalid_date": {
+    "status": 422,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "error": {
+        "code": "date_out_of_coverage",
+        "message": "Requested date must fall within location coverage.",
+        "details": [
+          {
+            "field": "body.date",
+            "message": "Available dates: 2021-01-01 through 2023-12-31."
+          }
+        ],
+        "request_id": "7fd165b25adb467eb175181f937c907a"
+      }
+    }
+  },
+  "metadata": {
+    "status": 200,
+    "models": {
+      "status": "ready",
+      "bundle_version": "a2-historical-aqi-v1",
+      "evaluation_metrics": null
+    },
+    "capabilities": {
+      "historical_data": true,
+      "historical_aqi_estimation": true,
+      "personalized_advisories": false,
+      "future_forecasting": false,
+      "hourly_data": false,
+      "profile_persistence": false
+    }
+  },
+  "latest": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Cache-Control": null,
+      "Access-Control-Allow-Origin": "http://localhost:5173"
+    },
+    "body": {
+      "location_id": "california",
+      "date": "2023-12-31",
+      "aqi": 90,
+      "category": "Moderate",
+      "high_aqi_alert": false,
+      "pollutants": {
+        "pm25": {
+          "mean": 9.035869565217391,
+          "max": 28.5,
+          "unit": "ug/m3"
+        },
+        "pm10": {
+          "mean": 14.793103448275861,
+          "max": 36.0,
+          "unit": "ug/m3"
+        },
+        "no2": {
+          "mean": 8.50628085106383,
+          "max": 36.9,
+          "unit": "ppb"
+        },
+        "o3": {
+          "mean": 0.021767083916083917,
+          "max": 0.067,
+          "unit": "ppm"
+        },
+        "so2": {
+          "mean": 0.2714651904761905,
+          "max": 2.0,
+          "unit": "ppb"
+        }
+      },
+      "data_kind": "processed_historical",
+      "is_live": false,
+      "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+    }
+  }
+}

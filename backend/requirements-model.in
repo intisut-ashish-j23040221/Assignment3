@@ -1,0 +1,8 @@
+# Verified inference environment; training notebook recorded NumPy/Pandas versions.
+# Install alongside requirements.lock (or requirements-dev.lock), never replace them.
+-c requirements.lock
+scikit-learn==1.9.0
+numpy==2.4.6
+pandas==3.0.3
+scipy==1.18.1
+joblib==1.6.0

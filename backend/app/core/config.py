@@ -18,6 +18,8 @@ class Settings(BaseSettings):
         extra="forbid",
     )
 
+    model_provider: Literal["unavailable", "a2_aqi"] = "unavailable"
+
     data_path: Path = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2023.csv"
 
     @field_validator("data_path")

@@ -1,3 +1,11 @@
+> Phase 3B update: the user authorized the supplied A2 artifacts as the trained-model baseline.
+> A2AQIProvider implements the numerical AQI path. No Cheng Wei approval is inferred.
+> ProviderMetadata now has supports_advisories (default true for existing full providers) and
+> limitations. Ready AQI-only providers set supports_advisories=false and may omit exposure_groups.
+> Public metadata reports actual operation availability; advisory requests fail explicitly.
+> See phase3b-model-integration.md for the technical evidence and remaining handoff needs.
+> The original Phase 3A handoff record below is retained for provenance.
+
 # Cheng Wei model-provider handoff - Phase 3A
 
 ## Ownership and current state

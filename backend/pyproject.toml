@@ -1,7 +1,7 @@
 [project]
 name = "phas-backend"
-version = "0.3.0"
-description = "PHAS historical APIs and typed prediction/advisory bridge"
+version = "0.3.1"
+description = "PHAS historical APIs and real A2 AQI estimation"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi>=0.115,<1",

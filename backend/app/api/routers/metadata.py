@@ -59,13 +59,13 @@ def metadata(request: Request) -> MetadataResponse:
         capabilities=Capabilities(
             historical_data=service is not None,
             historical_aqi_estimation=prediction_ready,
-            personalized_advisories=prediction_ready,
+            personalized_advisories=prediction_ready and binding.metadata.supports_advisories,
         ),
         models=ModelInfo(
             status=binding.status,
             bundle_version=binding.metadata.bundle_version if binding.status == "ready" else None,
         ),
         quality=service.quality() if service is not None else None,
-        limitations=manifest.limitations,
+        limitations=[*manifest.limitations, *binding.metadata.limitations],
         warnings=[failure.public_message] if failure is not None else [],
     )

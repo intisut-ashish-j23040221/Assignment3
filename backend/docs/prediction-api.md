@@ -1,3 +1,9 @@
+> Phase 3B update: enable PHAS_MODEL_PROVIDER=a2_aqi for real historical AQI estimates.
+> The default unavailable mode retains the Phase 3A behavior described below.
+> The A2 provider returns 503 advisory_unavailable for valid advisory requests because source
+> group/advice semantics are inconsistent. No success schema has changed. See
+> phase3b-model-integration.md for measured results, setup and limitations.
+
 # Phase 3A prediction and advisory API bridge
 
 These are stateless POST contracts. The shipped Phase 3A provider is unavailable.

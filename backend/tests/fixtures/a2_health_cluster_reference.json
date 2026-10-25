@@ -1,0 +1,59 @@
+{
+  "description": "SYNTHETIC health profiles used only for numerical testing. Historical pollutant rows are genuine. These are not linked patient/exposure cases or medically validated advice.",
+  "cases": [
+    {
+      "profile": {
+        "AGE_YEARS": 18,
+        "IS_FEMALE": 0,
+        "IS_OBESE": 0,
+        "HAS_ASTHMA": 0,
+        "HAS_COPD": 0,
+        "HAS_HEART_DISEASE": 0,
+        "HAS_HYPERTENSION": 0,
+        "HAS_DIABETES": 0,
+        "IS_CURRENT_SMOKER": 0
+      },
+      "historical_state": "California",
+      "historical_date": "2021-01-01",
+      "probability": 0.030096006963078036,
+      "aqi": 61.94636884631777,
+      "cluster_id": 1
+    },
+    {
+      "profile": {
+        "AGE_YEARS": 65,
+        "IS_FEMALE": 1,
+        "IS_OBESE": 1,
+        "HAS_ASTHMA": 1,
+        "HAS_COPD": 1,
+        "HAS_HEART_DISEASE": 0,
+        "HAS_HYPERTENSION": 1,
+        "HAS_DIABETES": 0,
+        "IS_CURRENT_SMOKER": 0
+      },
+      "historical_state": "California",
+      "historical_date": "2021-06-02",
+      "probability": 0.5416537187008416,
+      "aqi": 186.98132226858462,
+      "cluster_id": 0
+    },
+    {
+      "profile": {
+        "AGE_YEARS": 85,
+        "IS_FEMALE": 1,
+        "IS_OBESE": 1,
+        "HAS_ASTHMA": 1,
+        "HAS_COPD": 1,
+        "HAS_HEART_DISEASE": 1,
+        "HAS_HYPERTENSION": 1,
+        "HAS_DIABETES": 1,
+        "IS_CURRENT_SMOKER": 1
+      },
+      "historical_state": "Texas",
+      "historical_date": "2023-12-31",
+      "probability": 0.7416678060340899,
+      "aqi": 55.65535300654671,
+      "cluster_id": 2
+    }
+  ]
+}
