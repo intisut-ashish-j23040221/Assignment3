@@ -1,8 +1,13 @@
+> Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
+> This preserves the historical source location without publishing a local username. These are
+> historical records; use the current [README](../README.md) for executable setup commands.
+> Recorded results, archive identities and checksums have not been changed.
+
 # Phase 1 verification - 25 October 2026
 
 ## Scope
 
-Repository: C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3
+Repository: %USERPROFILE%\OneDrive\Documents\GitHub\Assignment3
 Branch at the verification gate: feature/fastapi-backend, confirmed by Issac's successful local
 PowerShell status command. The execution-environment Git status failure was not repeated.
 
@@ -12,7 +17,7 @@ during implementation. No frontend, data processing or prediction functionality 
 
 ## Environment and dependencies
 
-- Base interpreter: C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe
+- Base interpreter: %USERPROFILE%\AppData\Local\Programs\Python\Python313\python.exe
 - Python: 3.13.5, 64-bit Windows.
 - Main environment: backend/.venv; include-system-site-packages = false.
 - Runtime-only verification environment: backend/.cache/runtime-venv.

@@ -1,3 +1,8 @@
+> Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
+> This preserves the historical source location without publishing a local username. These are
+> historical records; use the current [README](../README.md) for executable setup commands.
+> Recorded results, archive identities and checksums have not been changed.
+
 # PHAS Phase 2 verification and review
 
 Verified 25 October 2026. Work stopped after Phase 2.
@@ -20,7 +25,7 @@ This was an execution-environment permission issue, not a data or application fa
 
 ## Scope and preservation
 
-Repository: C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3
+Repository: %USERPROFILE%/OneDrive/Documents/GitHub/Assignment3
 Branch remains feature/fastapi-backend, confirmed by reading .git/HEAD.
 The user's independently verified clean Phase 1 baseline was used; the failing Git status command
 was not repeated. No Git commands, commits, branch changes, push, publication or merge were performed.
@@ -33,33 +38,33 @@ not an additional repository change.
 
 ### Created (12)
 
-- [backend/.gitattributes](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/.gitattributes)
-- [backend/app/api/routers/air_quality.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/routers/air_quality.py)
-- [backend/app/api/routers/metadata.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/routers/metadata.py)
-- [backend/app/schemas/air_quality.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/schemas/air_quality.py)
-- [backend/app/services/historical_data.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/services/historical_data.py)
-- [backend/assets/data/processed_daily_aqi_2021_2023.csv](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/assets/data/processed_daily_aqi_2021_2023.csv)
-- [backend/assets/data/provenance.json](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/assets/data/provenance.json)
-- [backend/docs/api-contract.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/api-contract.md)
-- [backend/docs/data-provenance.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/data-provenance.md)
-- [backend/docs/phase2-verification.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/phase2-verification.md)
-- [backend/tests/test_historical_api.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_historical_api.py)
-- [backend/tests/test_historical_data.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_historical_data.py)
+- [backend/.gitattributes](../.gitattributes)
+- [backend/app/api/routers/air_quality.py](../app/api/routers/air_quality.py)
+- [backend/app/api/routers/metadata.py](../app/api/routers/metadata.py)
+- [backend/app/schemas/air_quality.py](../app/schemas/air_quality.py)
+- [backend/app/services/historical_data.py](../app/services/historical_data.py)
+- [backend/assets/data/processed_daily_aqi_2021_2023.csv](../assets/data/processed_daily_aqi_2021_2023.csv)
+- [backend/assets/data/provenance.json](../assets/data/provenance.json)
+- [backend/docs/api-contract.md](../docs/api-contract.md)
+- [backend/docs/data-provenance.md](../docs/data-provenance.md)
+- [backend/docs/phase2-verification.md](../docs/phase2-verification.md)
+- [backend/tests/test_historical_api.py](../tests/test_historical_api.py)
+- [backend/tests/test_historical_data.py](../tests/test_historical_data.py)
 
 ### Changed (12)
 
-- [backend/.env.example](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/.env.example)
-- [backend/README.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/README.md)
-- [backend/app/api/dependencies.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/dependencies.py)
-- [backend/app/api/routers/health.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/routers/health.py)
-- [backend/app/core/config.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/core/config.py)
-- [backend/app/core/errors.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/core/errors.py)
-- [backend/app/main.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/main.py)
-- [backend/app/services/__init__.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/services/__init__.py)
-- [backend/pyproject.toml](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/pyproject.toml)
-- [backend/tests/test_config.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_config.py)
-- [backend/tests/test_health.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_health.py)
-- [backend/tests/test_server.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_server.py)
+- [backend/.env.example](../.env.example)
+- [backend/README.md](../README.md)
+- [backend/app/api/dependencies.py](../app/api/dependencies.py)
+- [backend/app/api/routers/health.py](../app/api/routers/health.py)
+- [backend/app/core/config.py](../app/core/config.py)
+- [backend/app/core/errors.py](../app/core/errors.py)
+- [backend/app/main.py](../app/main.py)
+- [backend/app/services/__init__.py](../app/services/__init__.py)
+- [backend/pyproject.toml](../pyproject.toml)
+- [backend/tests/test_config.py](../tests/test_config.py)
+- [backend/tests/test_health.py](../tests/test_health.py)
+- [backend/tests/test_server.py](../tests/test_server.py)
 
 The existing health/server tests remain, with readiness and OpenAPI assertions updated for real
 data readiness and the four additional routes. The config tests gained one relative-path case.
@@ -67,7 +72,7 @@ data readiness and the four additional routes. The config tests gained one relat
 ## Provenance
 
 Original archive:
-C:\Users\ASUS\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip
+%USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip
 
 Original member:
 Assignment-2-BoonPin_DataProcessing/processed_data/processed_daily_aqi_2021_2023.csv
@@ -255,7 +260,7 @@ The packaged production CSV is always checked against its approved hash.
 
 From PowerShell:
 ~~~powershell
-Set-Location "C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend"
+Set-Location "%USERPROFILE%\OneDrive\Documents\GitHub\Assignment3\backend"
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .

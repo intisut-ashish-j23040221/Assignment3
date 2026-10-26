@@ -1,3 +1,8 @@
+> Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
+> This preserves the historical source location without publishing a local username. These are
+> historical records; use the current [README](../README.md) for executable setup commands.
+> Recorded results, archive identities and checksums have not been changed.
+
 # PHAS Phase 3B verification - 26 October 2026
 
 ## Outcome
@@ -6,7 +11,7 @@ Real A2 historical AQI estimation is integrated and verified. Personalized advis
 remains incomplete because the existing recommendation mapping is technically inconsistent with
 its cluster centroids and unsupported by linked outcomes. No replacement advice was invented.
 
-Repository: C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3
+Repository: %USERPROFILE%\OneDrive\Documents\GitHub\Assignment3
 Branch: feature/fastapi-backend (confirmed by reading .git/HEAD after resuming).
 The user's independent PowerShell check established the initial clean baseline. The resumed tree
 contained our unfinished Phase 3B work; it was preserved, not reset. No Git writes/commits/pushes/merges.
@@ -153,7 +158,7 @@ Training notebooks print Python 3.13.14 / pandas 3.0.3 / numpy 2.4.6; the tested
 not a claim that every original training dependency was recovered.
 
 ~~~powershell
-Set-Location 'C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend'
+Set-Location '%USERPROFILE%\OneDrive\Documents\GitHub\Assignment3\backend'
 # Already created here; on another checkout create with its installed Python 3.13:
 # & 'C:\path\to\python.exe' -m venv .venv-model
 .\.venv-model\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock -r requirements-model.lock
@@ -162,7 +167,7 @@ Set-Location 'C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend'
 .\.venv-model\Scripts\python.exe -m ruff check .
 .\.venv-model\Scripts\python.exe -m ruff format --check .
 .\.venv-model\Scripts\python.exe -m piptools sync --dry-run requirements-dev.lock requirements-model.lock
-.\.venv-model\Scripts\python.exe scripts/audit_a2_models.py --archive 'C:\Users\ASUS\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip'
+.\.venv-model\Scripts\python.exe scripts/audit_a2_models.py --archive '%USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip'
 $env:PHAS_MODEL_PROVIDER = 'a2_aqi'
 .\.venv-model\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
 ~~~

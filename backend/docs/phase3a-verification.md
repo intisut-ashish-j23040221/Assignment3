@@ -1,3 +1,8 @@
+> Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
+> This preserves the historical source location without publishing a local username. These are
+> historical records; use the current [README](../README.md) for executable setup commands.
+> Recorded results, archive identities and checksums have not been changed.
+
 # PHAS Phase 3A verification and review
 
 Verified 25 October 2026. Work stops at Phase 3A.
@@ -20,7 +25,7 @@ The server shut down after verification. No test dependencies or fake provider w
 
 ## Repository gate and preservation
 
-Repository: C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3
+Repository: %USERPROFILE%/OneDrive/Documents/GitHub/Assignment3
 Branch: feature/fastapi-backend, using the user's independent clean PowerShell verification.
 The known failing Git command was not retried. No Git commands were run during implementation.
 
@@ -37,36 +42,36 @@ A user-facing copy of this report is also saved in this chat's outputs directory
 
 ## Files created (14)
 
-- [backend/app/api/routers/predictions.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/routers/predictions.py)
-- [backend/app/inference/__init__.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/inference/__init__.py)
-- [backend/app/inference/contracts.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/inference/contracts.py)
-- [backend/app/inference/lifecycle.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/inference/lifecycle.py)
-- [backend/app/inference/unavailable.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/inference/unavailable.py)
-- [backend/app/schemas/prediction.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/schemas/prediction.py)
-- [backend/app/services/prediction.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/services/prediction.py)
-- [backend/docs/model-handoff.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/model-handoff.md)
-- [backend/docs/phase3a-verification.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/phase3a-verification.md)
-- [backend/docs/prediction-api.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/prediction-api.md)
-- [backend/tests/__init__.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/__init__.py)
-- [backend/tests/provider_fakes.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/provider_fakes.py)
-- [backend/tests/test_prediction_api.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_prediction_api.py)
-- [backend/tests/test_provider_lifecycle.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_provider_lifecycle.py)
+- [backend/app/api/routers/predictions.py](../app/api/routers/predictions.py)
+- [backend/app/inference/__init__.py](../app/inference/__init__.py)
+- [backend/app/inference/contracts.py](../app/inference/contracts.py)
+- [backend/app/inference/lifecycle.py](../app/inference/lifecycle.py)
+- [backend/app/inference/unavailable.py](../app/inference/unavailable.py)
+- [backend/app/schemas/prediction.py](../app/schemas/prediction.py)
+- [backend/app/services/prediction.py](../app/services/prediction.py)
+- [backend/docs/model-handoff.md](../docs/model-handoff.md)
+- [backend/docs/phase3a-verification.md](../docs/phase3a-verification.md)
+- [backend/docs/prediction-api.md](../docs/prediction-api.md)
+- [backend/tests/__init__.py](../tests/__init__.py)
+- [backend/tests/provider_fakes.py](../tests/provider_fakes.py)
+- [backend/tests/test_prediction_api.py](../tests/test_prediction_api.py)
+- [backend/tests/test_provider_lifecycle.py](../tests/test_provider_lifecycle.py)
 
 ## Files changed (13)
 
-- [backend/README.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/README.md)
-- [backend/app/api/dependencies.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/dependencies.py)
-- [backend/app/api/routers/health.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/routers/health.py)
-- [backend/app/api/routers/metadata.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/api/routers/metadata.py)
-- [backend/app/core/middleware.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/core/middleware.py)
-- [backend/app/main.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/main.py)
-- [backend/app/schemas/air_quality.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/schemas/air_quality.py)
-- [backend/app/services/__init__.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/services/__init__.py)
-- [backend/app/services/historical_data.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/app/services/historical_data.py)
-- [backend/docs/api-contract.md](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/docs/api-contract.md)
-- [backend/pyproject.toml](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/pyproject.toml)
-- [backend/tests/test_historical_api.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_historical_api.py)
-- [backend/tests/test_server.py](C:/Users/ASUS/OneDrive/Documents/GitHub/Assignment3/backend/tests/test_server.py)
+- [backend/README.md](../README.md)
+- [backend/app/api/dependencies.py](../app/api/dependencies.py)
+- [backend/app/api/routers/health.py](../app/api/routers/health.py)
+- [backend/app/api/routers/metadata.py](../app/api/routers/metadata.py)
+- [backend/app/core/middleware.py](../app/core/middleware.py)
+- [backend/app/main.py](../app/main.py)
+- [backend/app/schemas/air_quality.py](../app/schemas/air_quality.py)
+- [backend/app/services/__init__.py](../app/services/__init__.py)
+- [backend/app/services/historical_data.py](../app/services/historical_data.py)
+- [backend/docs/api-contract.md](../docs/api-contract.md)
+- [backend/pyproject.toml](../pyproject.toml)
+- [backend/tests/test_historical_api.py](../tests/test_historical_api.py)
+- [backend/tests/test_server.py](../tests/test_server.py)
 
 The two older tests changed only to recognize the expanded OpenAPI surface and verify the default
 POST behavior over real HTTP. Existing historical/health behavior and all previous cases remain.
@@ -226,7 +231,7 @@ The dataset's documented state-level aggregation, capping/imputation and raw-dat
 ## Independent local verification
 
 ~~~powershell
-Set-Location "C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend"
+Set-Location "%USERPROFILE%\OneDrive\Documents\GitHub\Assignment3\backend"
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .

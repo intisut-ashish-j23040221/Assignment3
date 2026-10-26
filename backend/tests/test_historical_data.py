@@ -109,7 +109,7 @@ def test_approved_checksum_columns_and_quality(
 def test_original_provenance() -> None:
     manifest = load_manifest()
     assert manifest.archive_path == (
-        r"C:\Users\ASUS\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip"
+        r"%USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip"
     )
     assert manifest.archive_sha256 == (
         "0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9"

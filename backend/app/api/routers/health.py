@@ -1,4 +1,4 @@
-"""Liveness remains available while future data/model services are unconfigured."""
+"""Liveness remains available when data or model dependencies are unavailable."""
 
 from typing import Annotated
 

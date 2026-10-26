@@ -1,20 +1,8 @@
-> Phase 4 reliability update: unknown extra-field names are omitted from validation errors;
-> their details point to the containing body/body.profile object. Values remain private.
-> Prediction/advisory redirects also carry no-store. Recommended Uvicorn startup includes
-> --no-access-log; see frontend-integration.md and phase4-verification.md for verified behavior.
+# Prediction and advisory API contracts
 
-> Phase 3B update: enable PHAS_MODEL_PROVIDER=a2_aqi for real historical AQI estimates.
-> The default unavailable mode retains the Phase 3A behavior described below.
-> The A2 provider returns 503 advisory_unavailable for valid advisory requests because source
-> group/advice semantics are inconsistent. No success schema has changed. See
-> phase3b-model-integration.md for measured results, setup and limitations.
-
-# Phase 3A prediction and advisory API bridge
-
-These are stateless POST contracts. The shipped Phase 3A provider is unavailable.
-Valid requests return 503; no production predictions or personalized recommendations are fabricated.
-The documented 200 responses are contracts for Cheng Wei's later approved implementation.
-Synthetic success results exist only in isolated tests and are not published as production examples.
+Set `PHAS_MODEL_PROVIDER=a2_aqi` to enable real historical AQI inference. The default
+`unavailable` setting returns `503 model_unavailable`. Personalized advice remains unavailable
+with both shipped providers. A reserved success schema is not a claim of working advice.
 
 ## Shared request rules
 
@@ -25,7 +13,8 @@ Synthetic success results exist only in isolated tests and are not published as 
 - Selection uses the requested state/date; it never substitutes today, New York, a nearest day
   or the latest record.
 - Bodies do not accept measured features, reference AQI, categories, alerts, model IDs or file paths.
-- Responses include X-Request-ID and Cache-Control: no-store, including validation/provider errors.
+- Responses include X-Request-ID and Cache-Control: no-store, including validation/provider errors
+  and trailing-slash redirects. Use canonical URLs to avoid 307 redirects.
 - All results describe processed historical scenarios, never live observations or future forecasts.
 
 ## POST /api/v1/predictions/aqi
@@ -38,7 +27,7 @@ Request:
 The bridge retrieves the real record and passes only EnvironmentInput to predict_aqi.
 Reference AQI is attached after inference for comparison; it never enters predictive features.
 
-Future 200 response contract:
+200 response contract (real AQI provider):
 
 | Field | Required type / value |
 | --- | --- |
@@ -53,7 +42,7 @@ Future 200 response contract:
 | is_live | false |
 | warnings | Historical-estimation limitations, supplied by the bridge |
 
-Phase 3A actual 503 response (request ID varies):
+With the provider disabled, a valid AQI request returns 503 (request ID varies):
 ~~~json
 {
   "error": {
@@ -62,6 +51,27 @@ Phase 3A actual 503 response (request ID varies):
     "details": [],
     "request_id": "<server-generated-id>"
   }
+}
+~~~
+
+Actual 200 AQI example from the genuine regressor:
+
+~~~json
+{
+  "location_id": "california",
+  "date": "2021-01-01",
+  "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+  "data_kind": "processed_historical",
+  "is_live": false,
+  "warnings": [
+    "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
+    "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+    "Personalized advisories are unavailable: A2 exposure advice conflicts with cluster centroids, and clustering used simulated vulnerability scores rather than linked outcomes."
+  ],
+  "prediction_kind": "historical_same_day_estimate",
+  "estimated_aqi": 61.94636884631777,
+  "reference_aqi": 62,
+  "model_version": "a2-gb-40efcfb95ec28a468"
 }
 ~~~
 
@@ -94,7 +104,7 @@ to false. The is_female field represents the approved model's binary training fe
 Activity, allergic rhinitis, height/weight and unsupported extra profile fields are excluded from
 this initial contract. The backend does not infer them or independently create health advice.
 
-Future 200 response contract:
+Reserved 200 response contract (not available from the shipped providers):
 
 | Field | Required type / value |
 | --- | --- |
@@ -116,7 +126,20 @@ arrays. Group IDs use 1-64 lowercase letters/digits/underscores/hyphens; labels 
 at most 120 characters. Version identifiers use 1-100 letters/digits/dots/underscores/hyphens and
 start with a letter/digit.
 
-The same actual model_unavailable 503 envelope is returned in the default Phase 3A application.
+With `a2_aqi`, a valid request returns the following actual 503 response (request ID varies).
+With the default disabled provider, it returns `model_unavailable` instead.
+
+~~~json
+{
+  "error": {
+    "code": "advisory_unavailable",
+    "message": "Personalized advisories are unavailable: A2 exposure labels and advice are inconsistent with the trained clusters.",
+    "details": [],
+    "request_id": "<server-generated-id>"
+  }
+}
+~~~
+
 Probability refers to the stated self-reported general-health target, not acute illness probability.
 AQI output bounds define the API's numerical domain; they do not establish model validity across it.
 
@@ -124,12 +147,14 @@ AQI output bounds define the API's numerical domain; they do not establish model
 
 | Status / code | Meaning |
 | --- | --- |
+| 400 http_error | Body cannot be decoded, such as invalid UTF-8 |
 | 415 unsupported_media_type | Expected application/json |
 | 422 validation_error | Missing fields, extra fields, invalid dates, ages or booleans |
 | 404 location_not_found | Unknown historical location |
 | 422 date_out_of_coverage | Valid date outside selected location's coverage |
 | 404 historical_record_not_found | Gap inside coverage; no substitution is made |
 | 503 data_unavailable | Approved historical data unavailable |
+| 503 advisory_unavailable | A2 exposure labels and recommendations are unresolved |
 | 503 model_unavailable | Provider unconfigured, failed initialization or unavailable during a call |
 | 500 prediction_failed | ProviderError or unexpected inference exception |
 | 500 invalid_model_output | Invalid result fields, nonfinite/out-of-range numbers, wrong version or unregistered group/label |
@@ -139,6 +164,8 @@ Malformed JSON is rejected during request parsing. For valid-shaped requests, hi
 precedes inference availability checking. Therefore unknown locations/out-of-coverage dates do not
 become misleading model-unavailable errors. No endpoint calls a provider when data are missing.
 
+Unknown extra-field errors point to the containing `body` or `body.profile` object without
+echoing the untrusted key. Duplicate container errors are collapsed.
 Exception text, profiles and model validation context are not returned or logged.
 Logging retains only safe lifecycle exception types; the existing error middleware uses request IDs.
 Providers must follow the same privacy rule internally.
@@ -160,9 +187,12 @@ record inputs only to assert the boundary; production code never imports those h
 
 ## Existing endpoints and readiness
 
-The six Phase 1/2 GET routes remain available. Default /health/live is 200 and /health/ready is 503,
+The six GET routes remain available. With the default disabled provider, /health/live is 200 and
+/health/ready is 503,
 with data ready and models not_configured. Metadata keeps model and prediction capabilities false.
-Only a successfully initialized provider declaring ready metadata can enable them.
+With a successfully loaded `a2_aqi` provider and verified data, readiness is 200, historical AQI
+estimation is enabled, and personalized_advisories remains false.
 There is no environment variable or endpoint that selects a fake provider.
 
-See model-handoff.md for Cheng Wei's implementation boundary and required acceptance evidence.
+See [architecture](architecture.md) for the current provider boundary and
+[model investigation](phase3b-model-integration.md) for remaining advisory requirements.

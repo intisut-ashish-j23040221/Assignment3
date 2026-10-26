@@ -1,9 +1,9 @@
-# Historical API contracts (Phase 2)
+# Historical and health API contracts
 
 All four resources use GET and are documented at /docs and /openapi.json.
 They return JSON, include X-Request-ID, and never represent live observations or model predictions.
-The health checks remain. Phase 3A POST bridge contracts are documented in prediction-api.md;
-its default provider returns 503 and implements no real inference.
+POST contracts are documented in [prediction-api.md](prediction-api.md). The `a2_aqi` provider
+adds real historical AQI inference; the default `unavailable` setting disables model operations.
 
 ## GET /api/v1/metadata
 
@@ -11,7 +11,9 @@ No parameters. Returns dataset ID/version/status, expected and verified row coun
 archive/member checksums, columns/types/units, categories, supported granularities, capabilities,
 model status, quality results, limitations and warnings.
 
-200 example excerpt from the genuine running API (columns/quality/limitations omitted here):
+200 example excerpt with the default disabled model provider (columns/quality/limitations and
+other unchanged fields omitted here). With `a2_aqi`, historical_aqi_estimation is true, models.status
+is ready and bundle_version is a2-historical-aqi-v1; evaluation_metrics remains null:
 
 ~~~json
 {
@@ -279,7 +281,7 @@ buckets contain two days and one day. The response retains numeric precision for
 | 503 | data_unavailable | Missing/invalid/checksum-mismatched approved CSV |
 | 500 | internal_error | Unexpected failure, without raw exception details |
 
-Errors follow the Phase 1 envelope:
+Errors use the shared JSON envelope:
 
 ~~~json
 {
@@ -296,11 +298,28 @@ Errors follow the Phase 1 envelope:
 
 The request ID is generated at runtime and matches X-Request-ID.
 
-## Readiness in Phase 2
+## GET /health/live
 
-GET /health/live remains 200. After successful CSV verification, data status is ready.
-GET /health/ready still returns 503 because models are not_configured.
-Its error details now list only the unready models component in a normal Phase 2 startup.
+No parameters. Returns 200 `{"status":"alive"}` while the HTTP process is running, even when
+startup data/model loading fails. It does not establish that predictions can run.
+
+## GET /health/ready
+
+No parameters. With verified data and the loaded `a2_aqi` provider, returns 200:
+
+~~~json
+{"status":"ready","data":"ready","models":"ready"}
+~~~
+
+Otherwise returns 503, for example when the default provider is disabled:
+
+~~~json
+{"error":{"code":"services_not_ready","message":"Required application components are not ready.","details":[{"field":"models","message":"not_configured"}],"request_id":"<server-generated-id>"}}
+~~~
+
+Details list only unready components (`data` or `models`). Readiness reflects startup state;
+it is not a continuous inference probe. Check metadata for individual capabilities: personalized
+advice stays unavailable even when AQI readiness is 200. Repair failed assets and restart.
 
 ## Review guide and ownership
 
@@ -310,4 +329,4 @@ matters and why no response promises current conditions.
 
 Issac owns these FastAPI/data-service components. Boon Pin consumes the JSON in React/D3.
 Cheng Wei retains ownership of model preprocessing, inference and postprocessing.
-Ashish coordinates full-system integration. No frontend or model code is changed in Phase 2.
+Ashish coordinates full-system integration. Frontend wiring remains a separate team task.

@@ -37,8 +37,12 @@ ISODate = Annotated[date, BeforeValidator(parse_iso_date)]
 
 
 class HistoryQuery(APIModel):
-    start_date: ISODate = Field(description="Inclusive start date within the location's coverage.")
-    end_date: ISODate = Field(description="Inclusive end date within the location's coverage.")
+    start_date: ISODate = Field(
+        description="Inclusive start date within the location's coverage.", examples=["2021-01-01"]
+    )
+    end_date: ISODate = Field(
+        description="Inclusive end date within the location's coverage.", examples=["2021-01-31"]
+    )
     granularity: Granularity = "daily"
 
     @model_validator(mode="after")

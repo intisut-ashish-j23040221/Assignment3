@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 
 from app.api.dependencies import get_historical_data
 from app.schemas.air_quality import (
@@ -38,7 +38,9 @@ def locations(service: DataService) -> LocationsResponse:
     description="Returns a processed historical daily state aggregate, never a live reading.",
     responses={404: {"model": ErrorResponse, "description": "Unknown location ID"}},
 )
-def latest(location_id: str, service: DataService) -> DailyRecordResponse:
+def latest(
+    location_id: Annotated[str, Path(examples=["california"])], service: DataService
+) -> DailyRecordResponse:
     return service.latest(location_id)
 
 
@@ -55,6 +57,8 @@ def latest(location_id: str, service: DataService) -> DailyRecordResponse:
     responses={404: {"model": ErrorResponse, "description": "Unknown location ID"}},
 )
 def history(
-    location_id: str, query: Annotated[HistoryQuery, Query()], service: DataService
+    location_id: Annotated[str, Path(examples=["california"])],
+    query: Annotated[HistoryQuery, Query()],
+    service: DataService,
 ) -> HistoryResponse:
     return service.history(location_id, query)

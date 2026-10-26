@@ -1,1 +1,1 @@
-"""PHAS backend foundation. Importing the package loads no data or models."""
+"""PHAS backend. Importing the package loads no data or models."""

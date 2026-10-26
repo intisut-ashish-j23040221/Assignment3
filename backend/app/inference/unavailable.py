@@ -1,4 +1,4 @@
-"""The sole default production provider in Phase 3A; no fake results or advice."""
+"""Default disabled provider; returns no predictions or advice."""
 
 from app.inference.contracts import EnvironmentInput, ModelUnavailableError, ProviderMetadata
 from app.schemas.prediction import AdvisoryResult, AQIEstimate, HealthProfile

@@ -61,11 +61,12 @@ def create_app(
         title=settings.app_name,
         version="0.3.1",
         description=(
-            "PHAS historical APIs and typed prediction bridge. "
+            "Historical air-quality data and trained-model AQI estimates. "
             "Optional A2 historical AQI estimation; personalized advisories remain unavailable."
         ),
         lifespan=lifespan,
         debug=False,
+        swagger_ui_parameters={"defaultModelRendering": "model"},
         responses={
             422: {"model": ErrorResponse, "description": "Request validation failed"},
             500: {"model": ErrorResponse, "description": "Unexpected server error"},

@@ -1,1 +1,1 @@
-"""Provider contracts only. No artifacts, model loaders or inference implementations."""
+"""Model-provider contracts, lifecycle management and historical AQI inference."""

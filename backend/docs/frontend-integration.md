@@ -1,10 +1,10 @@
-# Phase 4 frontend/backend integration acceptance
+# Frontend integration handoff
 
 ## Current evidence and ownership
 
 The inspected frontend is Low-Fidelity Wireframe Prototype/src/App.jsx. It contains static data and
 local UI state, with no fetch/axios calls found anywhere in src/. Therefore no existing HTTP request
-implementation or live React-to-FastAPI integration can be certified. Phase 4 verifies backend
+implementation or live React-to-FastAPI integration can be certified. The backend checks verify
 contracts and real HTTP behavior; it does not modify or claim to test the frontend application.
 
 Issac owns these backend contracts. Boon Pin implements React/D3 and input/display mapping.
@@ -12,10 +12,26 @@ Cheng Wei owns model interpretation and the unresolved advisory semantics. Ashis
 full workflow and team acceptance. The current backend has eight paths, GET and POST, no profile
 storage route and no forecast/live/hourly data route.
 
+## Connect and smoke-test
+
+1. Follow [README setup](../README.md) and enable `a2_aqi`.
+2. Set the frontend API base URL to `http://127.0.0.1:8000` (or the port chosen by Ashish).
+3. Fetch locations and metadata. Use returned IDs, coverage and capability flags in the UI.
+4. POST `{"location_id":"california","date":"2021-01-01"}` to `/api/v1/predictions/aqi`
+   with `Content-Type: application/json`. Expect 200 and `estimated_aqi` about 61.94636884631777,
+   `reference_aqi` 62, `prediction_kind` historical_same_day_estimate and `is_live` false.
+5. A valid advisory request returns 503 with `error.code` advisory_unavailable. Show a clear
+   unavailable state. Do not replace it with static recommendations or ask for unnecessary profiles.
+
+Full request/response examples: [GET contracts](api-contract.md) and [POST contracts](prediction-api.md).
+All six GET routes and the AQI POST are functional with verified assets. The advisory POST validates
+its contract but does not provide advice. Exact frontend acceptance cases are below.
+
 ## Verified mismatches to resolve in the frontend
 
 | Prototype behavior | Actual backend contract | Required acceptance behavior |
 | --- | --- | --- |
+| Recharts imports in the current prototype | Assignment specifies D3.js charts | Implement and demonstrate the required D3 visualizations; backend checks cannot certify this |
 | Kuala Lumpur, Petaling Jaya, Shah Alam | california, illinois, new-york, texas | Populate selectors from locations.items; submit id |
 | Live/current and updated-just-now labels | Latest historical record is 2023-12-31 | Show the returned measurement date and historical label |
 | 2024 daily/monthly and 2020-2024 yearly samples | Genuine coverage 2021-01-01..2023-12-31 | Restrict date picker to selected location coverage |
@@ -29,7 +45,7 @@ storage route and no forecast/live/hourly data route.
 
 The source locations are visible around App.jsx:26 (scale), :64 (hourly samples), :91 (2024 samples),
 :527 (pollutant cards), :559 (locations), :981 (age), :1069 (age message), :1170 (forecast-based advice).
-These references describe the inspected snapshot; no frontend changes are part of this phase.
+These references describe the inspected snapshot; no frontend changes are part of this backend audit.
 
 ## Request and display rules
 
@@ -41,7 +57,8 @@ These references describe the inspected snapshot; no frontend changes are part o
 4. Render reference_aqi as the historical comparison and estimated_aqi as the model estimate.
    data_kind=processed_historical and is_live=false remain meaningful labels. Do not label either
    quantity a verified tomorrow forecast or a live sensor measurement.
-5. Parse error.error.code/message/details/request_id. Show known-field validation errors beside
+5. Parse response JSON as `payload`, then read `payload.error.code`, `message`, `details` and
+   `request_id` inside that error object. Show known-field validation errors beside
    their inputs; unknown-field errors now point to the containing body or body.profile object and
    intentionally omit untrusted field names. Do not expect submitted values to be echoed.
 6. Read X-Request-ID from actual endpoint responses for support/debugging. It is exposed by CORS;
@@ -93,7 +110,7 @@ synthetic fixtures in tests/; they are not production patient records or persona
 ## Logging, caching and failure boundaries
 
 Start Uvicorn with --no-access-log as shown in the README. Default Uvicorn access logs can include
-request URLs/query strings; the application does not log profile bodies. The Phase 4 real-HTTP
+request URLs/query strings; the application does not log profile bodies. The retained real-HTTP
 privacy probe confirms that the recommended configuration does not log its private test marker.
 No profile should be stored in frontend persistence or copied into telemetry as part of integration.
 

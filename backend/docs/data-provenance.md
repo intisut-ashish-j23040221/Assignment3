@@ -2,7 +2,7 @@
 
 ## Original source and unchanged packaged copy
 
-- Original archive: C:\Users\ASUS\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip
+- Original archive: %USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip
 - Archive member: Assignment-2-BoonPin_DataProcessing/processed_data/processed_daily_aqi_2021_2023.csv
 - Processing notebook in that archive: Assignment-2-BoonPin_DataProcessing/AQI_2021_2023.ipynb
 - Packaged copy: backend/assets/data/processed_daily_aqi_2021_2023.csv
@@ -20,7 +20,10 @@ member after implementation. backend/.gitattributes disables text conversion for
 so Windows Git checkout settings do not invalidate its checksum.
 
 The ZIP is a provenance source; it is not required at runtime. Do not package the entire A2 repository.
-The runtime manifest records the archive path for traceability; the HTTP metadata omits that local path.
+The manifest records the original Downloads location using the portable %USERPROFILE% placeholder;
+it is a provenance reference, not a runtime path. Personal directory names were removed during the
+final handoff audit. Archive/member names and all data/model checksums remain unchanged.
+HTTP metadata omits the local source location.
 Version identifiers are sha256:<CSV SHA-256>.
 
 ## Verified schema
@@ -83,7 +86,7 @@ These are processed-file checks, not certification of scientific accuracy or com
    Reproduction and official AQI compliance have not been independently established.
 6. No hourly series, weather inputs, CO column, current observation or future forecast is available.
 
-Phase 2 does not rerun preprocessing or change Cheng Wei's modeling responsibilities.
+The backend does not rerun preprocessing. Cheng Wei owns model interpretation and preprocessing changes.
 
 ## Runtime checks and failure behavior
 

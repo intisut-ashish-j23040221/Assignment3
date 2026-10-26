@@ -1,3 +1,8 @@
+> Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
+> This preserves the historical source location without publishing a local username. These are
+> historical records; use the current [README](../README.md) for executable setup commands.
+> Recorded results, archive identities and checksums have not been changed.
+
 # Phase 3B: real A2 AQI integration and advisory investigation
 
 ## Implemented scope and remaining technical blocker
@@ -22,7 +27,7 @@ personalized medical guidance. Their assets remain in the original archive, not 
 
 ## Sources, artifacts and compatibility
 
-Original archive: C:\Users\ASUS\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip
+Original archive: %USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip
 Archive SHA-256: 0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9
 Prefix: Assignment-2-BoonPin_DataProcessing/
 
@@ -138,13 +143,13 @@ replacement clinical rule. Resolve the regressor metrics discrepancy separately 
 From backend/ in Windows PowerShell (activation is unnecessary):
 
 ~~~powershell
-& "C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe" -m venv .venv-model
+& "%USERPROFILE%\AppData\Local\Programs\Python\Python313\python.exe" -m venv .venv-model
 .\.venv-model\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock -r requirements-model.lock
 .\.venv-model\Scripts\python.exe -m pip check
 .\.venv-model\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 .\.venv-model\Scripts\python.exe -m ruff check .
 .\.venv-model\Scripts\python.exe -m ruff format --check .
-.\.venv-model\Scripts\python.exe scripts/audit_a2_models.py --archive "C:\Users\ASUS\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip"
+.\.venv-model\Scripts\python.exe scripts/audit_a2_models.py --archive "%USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip"
 $env:PHAS_MODEL_PROVIDER = "a2_aqi"
 .\.venv-model\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
 ~~~

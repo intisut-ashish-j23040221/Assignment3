@@ -1,3 +1,8 @@
+> Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
+> This preserves the historical source location without publishing a local username. These are
+> historical records; use the current [README](../README.md) for executable setup commands.
+> Recorded results, archive identities and checksums have not been changed.
+
 # PHAS Phase 4 reliability and integration verification - 26 October 2026
 
 ## Outcome and baseline
@@ -6,7 +11,7 @@ Phase 4 is complete for the verified historical/AQI backend. The existing A2 mod
 were preserved. Personalized advice remains 503 advisory_unavailable. No frontend wiring, new model
 selection/retraining, Phase 5 cleanup, commit, publication, push or merge was performed.
 
-Repository: C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3
+Repository: %USERPROFILE%\OneDrive\Documents\GitHub\Assignment3
 Branch: feature/fastapi-backend. The user independently supplied clean PowerShell Git output before
 Phase 4. A source checksum snapshot was saved before changes; the final comparison found no deleted
 files and no changes outside backend/. No reset, checkout, staging or Git writes were used.
@@ -256,7 +261,7 @@ provenance documents, all original tests, CSV/model bytes and all three locks re
 
 From Windows PowerShell:
 ~~~powershell
-Set-Location 'C:\Users\ASUS\OneDrive\Documents\GitHub\Assignment3\backend'
+Set-Location '%USERPROFILE%\OneDrive\Documents\GitHub\Assignment3\backend'
 .\.venv-model\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 .\.venv-model\Scripts\python.exe -m ruff check .
 .\.venv-model\Scripts\python.exe -m ruff format --check .
@@ -273,7 +278,7 @@ compare correctness/failures and the stated method, not a fixed milliseconds thr
 
 For a separate clean installation, choose a new directory if the example already exists:
 ~~~powershell
-& 'C:\Users\ASUS\AppData\Local\Programs\Python\Python313\python.exe' -m venv .cache/phase4-independent-venv
+& '%USERPROFILE%\AppData\Local\Programs\Python\Python313\python.exe' -m venv .cache/phase4-independent-venv
 .\.cache\phase4-independent-venv\Scripts\python.exe -m pip install --only-binary=:all: --require-hashes -r requirements.lock -r requirements-model.lock
 .\.cache\phase4-independent-venv\Scripts\python.exe -m pip check
 .\.cache\phase4-independent-venv\Scripts\python.exe scripts/benchmark_api.py --startup-runs 3 --requests 64 --concurrency 1 4 8 16 --output .cache/phase4-clean-performance.json

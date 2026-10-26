@@ -85,6 +85,7 @@ def exchange(connection, method, path, body=None):
 
 @contextmanager
 def server(python):
+    (ROOT / ".cache").mkdir(exist_ok=True)
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
@@ -307,7 +308,7 @@ if __name__ == "__main__":
     parser.add_argument("--startup-runs", type=int, default=3)
     parser.add_argument("--requests", type=int, default=64, help="Requests per concurrency level")
     parser.add_argument("--concurrency", type=int, nargs="+", default=[1, 4, 8, 16])
-    parser.add_argument("--output", type=Path, default=ROOT / ".cache/phase4-performance.json")
+    parser.add_argument("--output", type=Path, default=ROOT / ".cache/performance.json")
     arguments = parser.parse_args()
     if (
         arguments.startup_runs < 1

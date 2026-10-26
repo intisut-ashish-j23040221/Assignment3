@@ -16,9 +16,10 @@ from app.services.prediction import PredictionService
 
 router = APIRouter(
     prefix="/api/v1",
-    tags=["Prediction bridge"],
+    tags=["Predictions"],
     dependencies=[Depends(require_json)],
     responses={
+        400: {"model": ErrorResponse, "description": "Request body could not be decoded"},
         404: {"model": ErrorResponse, "description": "Unknown location or missing historical day"},
         415: {"model": ErrorResponse, "description": "application/json is required"},
         503: {"model": ErrorResponse, "description": "Data or model provider unavailable"},
@@ -44,11 +45,17 @@ def predict_aqi(payload: AQIPredictionRequest, service: Service) -> AQIPredictio
 @router.post(
     "/advisories",
     response_model=AdvisoryResponse,
-    summary="Evaluate an adult profile in a historical air-quality scenario",
+    summary="Validate a historical advisory request (advice unavailable)",
+    responses={
+        200: {"description": "Reserved provider contract; unavailable with shipped providers"},
+    },
     description=(
         "Requires all nine adult profile fields, strict booleans and integer age 18-85. "
-        "No profile persistence. A2 currently returns advisory_unavailable (503); it cannot supply "
-        "actual inference and reviewed recommendations. Responses use Cache-Control: no-store."
+        "Profiles are not saved or logged. With a2_aqi, a valid request returns "
+        "advisory_unavailable (503) because exposure labels and recommendations are unresolved. "
+        "The 200 schema is reserved for a future validated provider; "
+        "it does not describe a working advisory feature. "
+        "Responses use Cache-Control: no-store."
     ),
 )
 def advisory(payload: AdvisoryRequest, service: Service) -> AdvisoryResponse:

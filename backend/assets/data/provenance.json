@@ -1,7 +1,7 @@
 {
   "dataset_id": "phas-a2-processed-daily-aqi-2021-2023",
   "csv_sha256": "d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
-  "archive_path": "C:\\Users\\ASUS\\Downloads\\Assignment-2-BoonPin_DataProcessing (4).zip",
+  "archive_path": "%USERPROFILE%\\Downloads\\Assignment-2-BoonPin_DataProcessing (4).zip",
   "archive_name": "Assignment-2-BoonPin_DataProcessing (4).zip",
   "archive_sha256": "0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9",
   "archive_member": "Assignment-2-BoonPin_DataProcessing/processed_data/processed_daily_aqi_2021_2023.csv",

@@ -33,11 +33,36 @@ class HealthProfile(APIModel):
 
 
 class AQIPredictionRequest(APIModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"location_id": "california", "date": "2021-01-01"}]}
+    )
     location_id: str = Field(min_length=1, max_length=64, description="ID from /api/v1/locations.")
     date: ISODate = Field(description="Existing historical date, exactly YYYY-MM-DD.")
 
 
 class AdvisoryRequest(AQIPredictionRequest):
+    # Illustrative input only; the shipped provider returns 503, never fabricated advice.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "location_id": "california",
+                    "date": "2021-01-01",
+                    "profile": {
+                        "age_years": 42,
+                        "is_female": False,
+                        "is_obese": False,
+                        "has_asthma": True,
+                        "has_copd": False,
+                        "has_heart_disease": False,
+                        "has_hypertension": False,
+                        "has_diabetes": False,
+                        "is_current_smoker": False,
+                    },
+                }
+            ]
+        }
+    )
     profile: HealthProfile
 
 
@@ -82,6 +107,41 @@ class HistoricalPredictionResponse(APIModel):
 
 
 class AQIPredictionResponse(HistoricalPredictionResponse):
+    # Captured from the genuine packaged A2 regressor; checked against live inference in tests.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "location_id": "california",
+                    "date": "2021-01-01",
+                    "data_version": (
+                        "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+                    ),
+                    "data_kind": "processed_historical",
+                    "is_live": False,
+                    "warnings": [
+                        (
+                            "Historical same-day estimation from processed pollutant measurements; "
+                            "not a live reading or a future forecast."
+                        ),
+                        (
+                            "AQI reconstructs a project-derived historical index from same-day "
+                            "processed pollutants; it is not a validated future forecast."
+                        ),
+                        (
+                            "Personalized advisories are unavailable: A2 exposure advice conflicts "
+                            "with cluster centroids, and clustering used simulated vulnerability "
+                            "scores rather than linked outcomes."
+                        ),
+                    ],
+                    "prediction_kind": "historical_same_day_estimate",
+                    "estimated_aqi": 61.94636884631777,
+                    "reference_aqi": 62,
+                    "model_version": "a2-gb-40efcfb95ec28a468",
+                }
+            ]
+        }
+    )
     prediction_kind: Literal["historical_same_day_estimate"] = "historical_same_day_estimate"
     estimated_aqi: AQIValue
     reference_aqi: int = Field(ge=0, le=500, description="Comparison only; never a model feature.")
