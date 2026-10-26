@@ -211,7 +211,9 @@ def benchmark(python, startup_runs, requests, levels):
                 "perf_counter; HTTP transfer and JSON parsing included; "
                 "closed-loop workers; keepalive"
             ),
-            "advice": "Personalized advice remains unavailable; no recommendation workload",
+            "advice": (
+                "AQI-only timing workload; downstream advisory guidance is verified separately"
+            ),
         },
         "startup_runs": [],
         "aqi_scenarios": [],

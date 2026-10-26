@@ -21,7 +21,7 @@ def documented_client():
     "path,model,status",
     [
         ("/api/v1/predictions/aqi", "AQIPredictionRequest", 200),
-        ("/api/v1/advisories", "AdvisoryRequest", 503),
+        ("/api/v1/advisories", "AdvisoryRequest", 200),
     ],
 )
 def test_swagger_request_examples_are_usable(documented_client, path, model, status):
@@ -30,9 +30,8 @@ def test_swagger_request_examples_are_usable(documented_client, path, model, sta
     response = documented_client.post(path, json=example)
     assert response.status_code == status, response.text
     assert "400" in spec["paths"][path]["post"]["responses"]
-    if status == 503:
-        assert response.json()["error"]["code"] == "advisory_unavailable"
-        assert "Reserved" in spec["paths"][path]["post"]["responses"]["200"]["description"]
+    if model == "AdvisoryRequest":
+        assert response.json()["guidance_kind"] == "rule_based_airnow"
         assert "profile" not in response.json()
 
 

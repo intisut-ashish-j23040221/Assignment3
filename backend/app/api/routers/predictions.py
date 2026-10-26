@@ -45,16 +45,14 @@ def predict_aqi(payload: AQIPredictionRequest, service: Service) -> AQIPredictio
 @router.post(
     "/advisories",
     response_model=AdvisoryResponse,
-    summary="Validate a historical advisory request (advice unavailable)",
-    responses={
-        200: {"description": "Reserved provider contract; unavailable with shipped providers"},
-    },
+    summary="Get profile-aware guidance for a historical AQI estimate",
     description=(
-        "Requires all nine adult profile fields, strict booleans and integer age 18-85. "
-        "Profiles are not saved or logged. With a2_aqi, a valid request returns "
-        "advisory_unavailable (503) because exposure labels and recommendations are unresolved. "
-        "The 200 schema is reserved for a future validated provider; "
-        "it does not describe a working advisory feature. "
+        "Runs genuine AQI inference, then applies separate deterministic AirNow-based guidance. "
+        "The category uses the ceiling of the continuous estimate; the estimate stays unchanged. "
+        "Requires all nine profile fields, strict booleans and integer age 18-85. "
+        "Profiles are not saved, logged, echoed or passed to the model. "
+        "Guidance is a historical scenario, not a diagnosis, live alert or individual risk score. "
+        "A disabled or unavailable model returns 503 model_unavailable. "
         "Responses use Cache-Control: no-store."
     ),
 )

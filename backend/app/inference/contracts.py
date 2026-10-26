@@ -5,15 +5,7 @@ from typing import Literal, Protocol
 
 from pydantic import ConfigDict, Field, model_validator
 
-from app.schemas.prediction import (
-    AdvisoryResult,
-    AQIEstimate,
-    GroupId,
-    GroupLabel,
-    HealthProfile,
-    ProviderResult,
-    Version,
-)
+from app.schemas.prediction import AQIEstimate, ProviderResult, Version
 
 
 class EnvironmentInput(ProviderResult):
@@ -39,20 +31,12 @@ class ProviderMetadata(ProviderResult):
     ready: bool = False
     aqi_model_version: Version | None = None
     bundle_version: Version | None = None
-    exposure_groups: dict[GroupId, GroupLabel] = Field(default_factory=dict)
-    supports_advisories: bool = True
     limitations: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def require_ready_contract(self) -> "ProviderMetadata":
-        if self.ready and (
-            self.aqi_model_version is None
-            or self.bundle_version is None
-            or (self.supports_advisories and not self.exposure_groups)
-        ):
-            raise ValueError(
-                "Ready providers must declare versions and groups for supported advisories."
-            )
+        if self.ready and (self.aqi_model_version is None or self.bundle_version is None):
+            raise ValueError("Ready AQI providers must declare model and bundle versions.")
         return self
 
 
@@ -72,10 +56,6 @@ class ModelProvider(Protocol):
     def metadata(self) -> ProviderMetadata: ...
 
     def predict_aqi(self, environment: EnvironmentInput) -> AQIEstimate: ...
-
-    def predict_advisory(
-        self, profile: HealthProfile, environment: EnvironmentInput
-    ) -> AdvisoryResult: ...
 
     def close(self) -> None:
         """Release resources. Never retain profiles, requests or per-user predictions."""

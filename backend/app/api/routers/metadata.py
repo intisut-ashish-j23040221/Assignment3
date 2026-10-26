@@ -59,7 +59,7 @@ def metadata(request: Request) -> MetadataResponse:
         capabilities=Capabilities(
             historical_data=service is not None,
             historical_aqi_estimation=prediction_ready,
-            personalized_advisories=prediction_ready and binding.metadata.supports_advisories,
+            personalized_advisories=prediction_ready,
         ),
         models=ModelInfo(
             status=binding.status,

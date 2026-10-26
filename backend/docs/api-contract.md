@@ -13,7 +13,8 @@ model status, quality results, limitations and warnings.
 
 200 example excerpt with the default disabled model provider (columns/quality/limitations and
 other unchanged fields omitted here). With `a2_aqi`, historical_aqi_estimation is true, models.status
-is ready and bundle_version is a2-historical-aqi-v1; evaluation_metrics remains null:
+is ready and bundle_version is a2-historical-aqi-v1. Personalized_advisories is also true for the
+separate rule-based guidance layer; evaluation_metrics remains null:
 
 ~~~json
 {
@@ -318,8 +319,8 @@ Otherwise returns 503, for example when the default provider is disabled:
 ~~~
 
 Details list only unready components (`data` or `models`). Readiness reflects startup state;
-it is not a continuous inference probe. Check metadata for individual capabilities: personalized
-advice stays unavailable even when AQI readiness is 200. Repair failed assets and restart.
+it is not a continuous inference probe. Check metadata for capabilities: loaded AQI inference also enables the downstream rule-based
+advisory layer. This is not evidence of clinical validation. Repair failed assets and restart.
 
 ## Review guide and ownership
 

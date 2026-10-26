@@ -67,7 +67,7 @@ def test_failed_initialization_is_closed_and_never_used(
     [
         {"ready": True},
         {"ready": True, "aqi_model_version": "a"},
-        {"ready": True, "aqi_model_version": "a", "bundle_version": "b"},
+        {"ready": True, "aqi_model_version": "a", "bundle_version": ""},
         {
             "ready": True,
             "aqi_model_version": "a",
@@ -119,8 +119,6 @@ def test_unavailable_implementation_never_returns_results() -> None:
     assert not provider.metadata().ready
     with pytest.raises(ModelUnavailableError):
         provider.predict_aqi(None)
-    with pytest.raises(ModelUnavailableError):
-        provider.predict_advisory(None, None)
     provider.close()
 
 
@@ -145,11 +143,6 @@ def test_call_lock_is_shared_across_prediction_routes() -> None:
 
         def predict_aqi(self, environment):
             return self.invoke(lambda: super(ConcurrentProbe, self).predict_aqi(environment))
-
-        def predict_advisory(self, profile, environment):
-            return self.invoke(
-                lambda: super(ConcurrentProbe, self).predict_advisory(profile, environment)
-            )
 
     provider = ConcurrentProbe()
     with TestClient(create_app(Settings(_env_file=None), model_provider=provider)) as client:

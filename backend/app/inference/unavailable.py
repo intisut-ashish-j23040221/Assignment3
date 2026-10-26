@@ -1,7 +1,7 @@
 """Default disabled provider; returns no predictions or advice."""
 
 from app.inference.contracts import EnvironmentInput, ModelUnavailableError, ProviderMetadata
-from app.schemas.prediction import AdvisoryResult, AQIEstimate, HealthProfile
+from app.schemas.prediction import AQIEstimate
 
 
 class UnavailableModelProvider:
@@ -12,11 +12,6 @@ class UnavailableModelProvider:
         return ProviderMetadata()
 
     def predict_aqi(self, environment: EnvironmentInput) -> AQIEstimate:
-        raise ModelUnavailableError()
-
-    def predict_advisory(
-        self, profile: HealthProfile, environment: EnvironmentInput
-    ) -> AdvisoryResult:
         raise ModelUnavailableError()
 
     def close(self) -> None:

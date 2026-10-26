@@ -1,62 +1,42 @@
 # Prediction and advisory API contracts
 
-Set `PHAS_MODEL_PROVIDER=a2_aqi` to enable real historical AQI inference. The default
-`unavailable` setting returns `503 model_unavailable`. Personalized advice remains unavailable
-with both shipped providers. A reserved success schema is not a claim of working advice.
+Both POST routes require `Content-Type: application/json`. Enable `PHAS_MODEL_PROVIDER=a2_aqi`
+with the model lock installed. The disabled default or an unavailable model returns 503.
+All responses, including errors and redirects, use `Cache-Control: no-store` and `X-Request-ID`.
 
-## Shared request rules
+## Shared input rules
 
-- Content-Type must be application/json; a charset parameter is accepted.
-- Bodies are JSON objects. Unknown fields are rejected at every request level.
-- location_id is a strict string, 1-64 characters; use an ID from /api/v1/locations.
-- date is exactly YYYY-MM-DD and must name an existing historical record.
-- Selection uses the requested state/date; it never substitutes today, New York, a nearest day
-  or the latest record.
-- Bodies do not accept measured features, reference AQI, categories, alerts, model IDs or file paths.
-- Responses include X-Request-ID and Cache-Control: no-store, including validation/provider errors
-  and trailing-slash redirects. Use canonical URLs to avoid 307 redirects.
-- All results describe processed historical scenarios, never live observations or future forecasts.
+- `location_id`: required string, 1–64 characters; choose an ID from `/api/v1/locations`.
+- `date`: required existing historical date, exactly `YYYY-MM-DD`.
+- Unknown fields are rejected. Clients cannot supply pollutant values, reference AQI, categories,
+  model versions, file paths or a vulnerability score.
+- The selected record is exact: no latest-day, nearest-day or hardcoded-location substitution.
+- All output is a historical scenario. Nothing is a live alert, forecast or individual risk prediction.
 
 ## POST /api/v1/predictions/aqi
 
 Request:
-~~~json
+
+```json
 {"location_id":"california","date":"2021-01-01"}
-~~~
+```
 
-The bridge retrieves the real record and passes only EnvironmentInput to predict_aqi.
-Reference AQI is attached after inference for comparison; it never enters predictive features.
+The genuine trained A2 regressor returns a continuous estimate. The stored reference AQI is attached
+after inference for comparison; it never enters the model. The successful contract is unchanged.
 
-200 response contract (real AQI provider):
-
-| Field | Required type / value |
+| Field | Meaning |
 | --- | --- |
-| location_id | Selected canonical string ID |
-| date | Selected historical YYYY-MM-DD |
-| prediction_kind | historical_same_day_estimate |
-| estimated_aqi | Finite number from 0 through 500 |
-| reference_aqi | Integer from the stored record, comparison only |
-| model_version | Identifier matching initialized provider metadata |
-| data_version | SHA-256 version of the approved CSV |
-| data_kind | processed_historical |
-| is_live | false |
-| warnings | Historical-estimation limitations, supplied by the bridge |
+| `estimated_aqi` | Finite model output, 0–500; no clipping or rounding |
+| `reference_aqi` | Stored integer comparison value |
+| `model_version` | Must match the initialized provider metadata |
+| `location_id`, `date` | Exact selected historical record |
+| `prediction_kind` | `historical_same_day_estimate` |
+| `data_version`, `data_kind`, `is_live` | CSV SHA-256 version, `processed_historical`, `false` |
+| `warnings` | Historical/model limitations |
 
-With the provider disabled, a valid AQI request returns 503 (request ID varies):
-~~~json
-{
-  "error": {
-    "code": "model_unavailable",
-    "message": "No ready model provider is integrated.",
-    "details": [],
-    "request_id": "<server-generated-id>"
-  }
-}
-~~~
+Actual complete 200 response:
 
-Actual 200 AQI example from the genuine regressor:
-
-~~~json
+```json
 {
   "location_id": "california",
   "date": "2021-01-01",
@@ -66,19 +46,20 @@ Actual 200 AQI example from the genuine regressor:
   "warnings": [
     "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
     "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
-    "Personalized advisories are unavailable: A2 exposure advice conflicts with cluster centroids, and clustering used simulated vulnerability scores rather than linked outcomes."
+    "A2 exposure clusters and simulated vulnerability scores are not used for advisory guidance; they are not clinically validated risk estimates."
   ],
   "prediction_kind": "historical_same_day_estimate",
   "estimated_aqi": 61.94636884631777,
   "reference_aqi": 62,
   "model_version": "a2-gb-40efcfb95ec28a468"
 }
-~~~
+```
 
 ## POST /api/v1/advisories
 
-Example input exercising validation; it is not a claim about a real person's health:
-~~~json
+Example request using a **synthetic profile**, not a patient record:
+
+```json
 {
   "location_id": "california",
   "date": "2021-01-01",
@@ -94,105 +75,111 @@ Example input exercising validation; it is not a claim about a real person's hea
     "is_current_smoker": false
   }
 }
-~~~
+```
 
-All nine profile fields are required. age_years must be an integer from 18 through 85; strings,
-booleans used as ages, fractions and values outside the range are rejected. The eight condition/
-demographic flags must be actual JSON true/false values. Missing or null flags are not defaulted
-to false. The is_female field represents the approved model's binary training feature.
+All nine profile fields remain required. Age is an integer from 18 through 85; strings, fractions,
+null and boolean ages are rejected. The other fields require actual JSON booleans, not strings,
+0/1 or missing answers. There is no activity/height/weight input or profile-storage endpoint.
 
-Activity, allergic rhinitis, height/weight and unsupported extra profile fields are excluded from
-this initial contract. The backend does not infer them or independently create health advice.
+The backend runs the same genuine AQI path, then applies the separate guidance rules. The model
+never receives the profile. See [rules and source mapping](advisory-guidance.md) for sensitive
+populations, continuous-category policy and limitations.
 
-Reserved 200 response contract (not available from the shipped providers):
+### Successful response
 
-| Field | Required type / value |
+| Field | Required type / meaning |
 | --- | --- |
-| location_id, date | Selected historical location/date |
-| prediction_kind | historical_advisory_scenario |
-| estimated_aqi | Finite number from 0 through 500 |
-| health_vulnerability.probability | Finite number from 0 through 1 |
-| health_vulnerability.target | self_reported_fair_or_poor_general_health |
-| exposure_group.id | Registered provider group ID |
-| exposure_group.label | Exact reviewed label registered for that ID |
-| recommendations | 1-10 nonblank text strings, at most 1,000 characters each |
-| model_bundle_version | Identifier matching initialized provider metadata |
-| data_version | Approved CSV SHA-256 version |
-| data_kind, is_live | processed_historical, false |
-| warnings | Historical limitations and non-diagnostic interpretation |
+| `estimated_aqi` | Finite genuine model output, 0–500; unchanged by guidance |
+| `category_aqi` | Integer ceiling of the estimate; category selection only |
+| `aqi_category` | One of the six documented AQI category strings |
+| `category_method` | `ceiling`; an explicit PHAS policy, not an EPA model-rounding rule |
+| `sensitivity_guidance` | `sensitive_groups` or `general_population`; broad guidance audience, not a diagnosis |
+| `recommendations` | 1–10 nonblank strings, each at most 1,000 characters; source-based rules |
+| `model_version` | The AQI model version, validated against startup metadata |
+| `guidance_kind` | `rule_based_airnow`; recommendations are not generated by ML |
+| `guidance_version` | `airnow-scenario-v1`; versioned separately from the model |
+| `guidance_sources` | Nonempty list of `{id, title, url}` reference objects |
+| `location_id`, `date` | Exact historical selection |
+| `prediction_kind` | `historical_advisory_scenario` |
+| `data_version`, `data_kind`, `is_live` | CSV SHA-256 version, `processed_historical`, `false` |
+| `warnings` | Historical, unknown-pollutant, limited-profile and non-clinical interpretation |
 
-The response never echoes the submitted profile. It contains no reference AQI feature or raw model
-arrays. Group IDs use 1-64 lowercase letters/digits/underscores/hyphens; labels are nonblank text,
-at most 120 characters. Version identifiers use 1-100 letters/digits/dots/underscores/hyphens and
-start with a letter/digit.
+Actual 200 response excerpt below. `warnings` and `guidance_sources` are omitted here for readability;
+show them in the UI. The [HTTP evidence](evidence/advisory-http.json) contains the complete response.
 
-With `a2_aqi`, a valid request returns the following actual 503 response (request ID varies).
-With the default disabled provider, it returns `model_unavailable` instead.
-
-~~~json
+```json
 {
-  "error": {
-    "code": "advisory_unavailable",
-    "message": "Personalized advisories are unavailable: A2 exposure labels and advice are inconsistent with the trained clusters.",
-    "details": [],
-    "request_id": "<server-generated-id>"
-  }
+  "location_id": "california",
+  "date": "2021-01-01",
+  "estimated_aqi": 61.94636884631777,
+  "category_aqi": 62,
+  "aqi_category": "Moderate",
+  "category_method": "ceiling",
+  "sensitivity_guidance": "sensitive_groups",
+  "recommendations": [
+    "If you are unusually sensitive to air pollution, consider shorter, gentler outdoor activity."
+  ],
+  "model_version": "a2-gb-40efcfb95ec28a468",
+  "guidance_kind": "rule_based_airnow",
+  "guidance_version": "airnow-scenario-v1",
+  "prediction_kind": "historical_advisory_scenario",
+  "data_kind": "processed_historical",
+  "is_live": false,
+  "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
 }
-~~~
+```
 
-Probability refers to the stated self-reported general-health target, not acute illness probability.
-AQI output bounds define the API's numerical domain; they do not establish model validity across it.
+### Contract migration
 
-## Errors and validation order
+The earlier reserved advisory response required `health_vulnerability`, `exposure_group` and
+`model_bundle_version`. Those fields are removed: the shipped API had no working production success
+response using them. Clients must use the fields above. No fake probability, cluster or score is
+returned. The nine-field request, all six GET contracts and AQI POST numeric results remain intact.
+AQI warning text now describes the unused cluster limitation without falsely saying all advice is unavailable.
+
+`ModelProvider` now only loads and predicts AQI. It no longer accepts a profile or returns advice.
+Its metadata retains ready/model/bundle versions and limitations; obsolete exposure-group and
+advisory-support declarations are removed. Downstream guidance availability follows verified data
+and AQI readiness. `/metadata` reports `personalized_advisories=true` when both are ready.
+This flag means rule-based guidance is available, not that a clinical model was validated.
+
+## Errors and failure order
 
 | Status / code | Meaning |
 | --- | --- |
-| 400 http_error | Body cannot be decoded, such as invalid UTF-8 |
-| 415 unsupported_media_type | Expected application/json |
-| 422 validation_error | Missing fields, extra fields, invalid dates, ages or booleans |
-| 404 location_not_found | Unknown historical location |
-| 422 date_out_of_coverage | Valid date outside selected location's coverage |
-| 404 historical_record_not_found | Gap inside coverage; no substitution is made |
-| 503 data_unavailable | Approved historical data unavailable |
-| 503 advisory_unavailable | A2 exposure labels and recommendations are unresolved |
-| 503 model_unavailable | Provider unconfigured, failed initialization or unavailable during a call |
-| 500 prediction_failed | ProviderError or unexpected inference exception |
-| 500 invalid_model_output | Invalid result fields, nonfinite/out-of-range numbers, wrong version or unregistered group/label |
-| 500 data_mapping_error | Defensive check found inconsistent native measurement units |
+| 400 `http_error` | Body cannot be decoded, such as invalid UTF-8 |
+| 415 `unsupported_media_type` | Expected `application/json` |
+| 422 `validation_error` | Missing, extra or incorrectly typed fields; invalid date/age/boolean |
+| 404 `location_not_found` | Unsupported historical location |
+| 422 `date_out_of_coverage` | Date outside the selected location's coverage |
+| 404 `historical_record_not_found` | No exact record inside coverage |
+| 503 `data_unavailable` | Verified dataset unavailable |
+| 503 `model_unavailable` | AQI provider disabled, failed startup or unavailable during inference |
+| 500 `prediction_failed` | Inference exception; no replacement output |
+| 500 `invalid_model_output` | Invalid/nonfinite/out-of-range AQI or mismatched model version |
+| 500 `data_mapping_error` | Native measurement-unit mismatch |
+| 500 `internal_error` | Unexpected application failure, with a safe generic response |
 
-Malformed JSON is rejected during request parsing. For valid-shaped requests, historical lookup
-precedes inference availability checking. Therefore unknown locations/out-of-coverage dates do not
-become misleading model-unavailable errors. No endpoint calls a provider when data are missing.
+Malformed JSON is rejected during parsing. Historical lookup precedes inference. Guidance is never
+created without a validated model estimate; reference AQI is not a fallback. A disabled provider still
+returns `model_unavailable`; `advisory_unavailable` is no longer the normal loaded-A2 result.
 
-Unknown extra-field errors point to the containing `body` or `body.profile` object without
-echoing the untrusted key. Duplicate container errors are collapsed.
-Exception text, profiles and model validation context are not returned or logged.
-Logging retains only safe lifecycle exception types; the existing error middleware uses request IDs.
-Providers must follow the same privacy rule internally.
+Error JSON has the existing shape:
 
-## Implementation and review
+```json
+{"error":{"code":"model_unavailable","message":"No ready model provider is integrated.","details":[],"request_id":"<server-generated-id>"}}
+```
 
-1. schemas/prediction.py defines strict requests, profiles and results.
-2. HistoricalDataService.record_on performs an exact existing-day lookup.
-3. PredictionService._environment explicitly maps five means and five maxima in native units.
-4. EnvironmentInput has no target/category/alert fields and rejects additional fields.
-5. The shared ProviderBinding lock serializes both prediction operations.
-6. Results are revalidated even if the provider returns an instance constructed without validation.
-7. Version and group checks compare results with metadata validated during startup.
-8. FastAPI assembles provenance/warnings and handles HTTP; Cheng Wei owns inference and guidance.
+The request ID matches the response header. Values, unknown key names, exception text and profile
+contents are omitted. Extra-field details identify the containing `body`/`body.profile` object.
+Profiles and per-user results are not stored or logged. Derived guidance may imply sensitivity, so
+frontend logs, analytics and persistence must not capture it. Use canonical paths to avoid redirects.
 
-A provider returning an exception or malformed output never triggers a fallback prediction.
-The application stores no submitted profiles or per-user result history. Test fakes deliberately
-record inputs only to assert the boundary; production code never imports those helpers.
+## Review and verification
 
-## Existing endpoints and readiness
+Trace `PredictionService.advisory()` through the existing `predict_aqi()` flow, then `build_guidance()`.
+Review [advisory-guidance.md](advisory-guidance.md) and the boundary/combination tests. The rule engine
+is deterministic and uses no network call. The shared provider lock, strict model-version checks,
+CORS, no-store headers and safe failures continue to apply to both POST routes.
 
-The six GET routes remain available. With the default disabled provider, /health/live is 200 and
-/health/ready is 503,
-with data ready and models not_configured. Metadata keeps model and prediction capabilities false.
-With a successfully loaded `a2_aqi` provider and verified data, readiness is 200, historical AQI
-estimation is enabled, and personalized_advisories remains false.
-There is no environment variable or endpoint that selects a fake provider.
-
-See [architecture](architecture.md) for the current provider boundary and
-[model investigation](phase3b-model-integration.md) for remaining advisory requirements.
+[Advisory verification](advisory-verification.md) records the executed checks and protected hashes.

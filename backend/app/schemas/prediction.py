@@ -4,24 +4,25 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, StringConstraints
 
-from app.schemas.air_quality import ISODate
+from app.schemas.air_quality import Category, ISODate
 from app.schemas.common import APIModel
 
 Version = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")]
-GroupId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")]
-GroupLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Recommendation = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
 ]
 AQIValue = Annotated[float, Field(ge=0, le=500)]
-Probability = Annotated[float, Field(ge=0, le=1)]
 
 
 class HealthProfile(APIModel):
     """All nine inputs are explicit; no missing condition is interpreted as false."""
 
     model_config = ConfigDict(frozen=True)
-    age_years: int = Field(ge=18, le=85, description="Approved adult-model range; no clamping.")
+    age_years: int = Field(
+        ge=18,
+        le=85,
+        description="Supported adult request range; no clamping or clinical age-risk prediction.",
+    )
     is_female: bool
     is_obese: bool
     has_asthma: bool
@@ -41,7 +42,7 @@ class AQIPredictionRequest(APIModel):
 
 
 class AdvisoryRequest(AQIPredictionRequest):
-    # Illustrative input only; the shipped provider returns 503, never fabricated advice.
+    # Synthetic documentation input, not a patient record.
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
@@ -77,24 +78,23 @@ class AQIEstimate(ProviderResult):
     model_version: Version
 
 
-class HealthVulnerability(ProviderResult):
-    probability: Probability
-    target: Literal["self_reported_fair_or_poor_general_health"] = (
-        "self_reported_fair_or_poor_general_health"
+class GuidanceSource(APIModel):
+    id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://(?:(?:www|document)\.airnow\.gov|www\.epa\.gov)/")
+
+
+class AdvisoryGuidance(ProviderResult):
+    category_aqi: int = Field(
+        ge=0, le=500, description="Ceiling of estimated AQI for category only."
     )
-
-
-class ExposureGroup(ProviderResult):
-    id: GroupId
-    label: GroupLabel
-
-
-class AdvisoryResult(ProviderResult):
-    estimated_aqi: AQIValue
-    health_vulnerability: HealthVulnerability
-    exposure_group: ExposureGroup
+    aqi_category: Category
+    category_method: Literal["ceiling"] = "ceiling"
+    sensitivity_guidance: Literal["general_population", "sensitive_groups"]
     recommendations: list[Recommendation] = Field(min_length=1, max_length=10)
-    model_bundle_version: Version
+    guidance_kind: Literal["rule_based_airnow"] = "rule_based_airnow"
+    guidance_version: Version
+    guidance_sources: list[GuidanceSource] = Field(min_length=1)
 
 
 class HistoricalPredictionResponse(APIModel):
@@ -129,9 +129,9 @@ class AQIPredictionResponse(HistoricalPredictionResponse):
                             "processed pollutants; it is not a validated future forecast."
                         ),
                         (
-                            "Personalized advisories are unavailable: A2 exposure advice conflicts "
-                            "with cluster centroids, and clustering used simulated vulnerability "
-                            "scores rather than linked outcomes."
+                            "A2 exposure clusters and simulated vulnerability scores are not used "
+                            "for advisory guidance; they are not clinically validated risk "
+                            "estimates."
                         ),
                     ],
                     "prediction_kind": "historical_same_day_estimate",
@@ -148,10 +148,7 @@ class AQIPredictionResponse(HistoricalPredictionResponse):
     model_version: Version
 
 
-class AdvisoryResponse(HistoricalPredictionResponse):
+class AdvisoryResponse(HistoricalPredictionResponse, AdvisoryGuidance):
     prediction_kind: Literal["historical_advisory_scenario"] = "historical_advisory_scenario"
     estimated_aqi: AQIValue
-    health_vulnerability: HealthVulnerability
-    exposure_group: ExposureGroup
-    recommendations: list[Recommendation] = Field(min_length=1, max_length=10)
-    model_bundle_version: Version
+    model_version: Version

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from app.core.config import BACKEND_DIR
 from app.inference.contracts import EnvironmentInput, ModelUnavailableError, ProviderMetadata
-from app.schemas.prediction import AdvisoryResult, AQIEstimate, HealthProfile
+from app.schemas.prediction import AQIEstimate
 
 ARTIFACT_SHA256 = "40efcfb95ec28a468086a5b5f694377c1e5d391aa4df8e6c9d20f65542cfa6ff"
 MODEL_VERSION = "a2-gb-40efcfb95ec28a468"
@@ -56,8 +56,8 @@ STATES = {
 LIMITATIONS = (
     "AQI reconstructs a project-derived historical index from same-day processed pollutants; "
     "it is not a validated future forecast.",
-    "Personalized advisories are unavailable: A2 exposure advice conflicts with cluster "
-    "centroids, and clustering used simulated vulnerability scores rather than linked outcomes.",
+    "A2 exposure clusters and simulated vulnerability scores are not used for advisory guidance; "
+    "they are not clinically validated risk estimates.",
 )
 
 
@@ -140,7 +140,6 @@ class A2AQIProvider:
             ready=self._model is not None,
             aqi_model_version=MODEL_VERSION,
             bundle_version=BUNDLE_VERSION,
-            supports_advisories=False,
             limitations=LIMITATIONS,
         )
 
@@ -155,12 +154,6 @@ class A2AQIProvider:
             raise ValueError("AQI model returned an unexpected output shape.")
         # No clipping or rounding: the strict result contract rejects nonfinite/out-of-range output.
         return AQIEstimate(estimated_aqi=float(values[0]), model_version=MODEL_VERSION)
-
-    def predict_advisory(
-        self, profile: HealthProfile, environment: EnvironmentInput
-    ) -> AdvisoryResult:
-        # Do not process or retain the profile when the advice mapping is not defensible.
-        raise ModelUnavailableError("A2 personalized advisory mapping is unresolved.")
 
     def close(self) -> None:
         self._model = None

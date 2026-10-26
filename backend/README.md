@@ -5,9 +5,10 @@ It covers **4,380 daily records** for California, Illinois, New York and Texas, 
 **1 January 2021 to 31 December 2023**. All readings and estimates describe historical conditions.
 There is no live feed or future forecast.
 
-The AQI model works when `PHAS_MODEL_PROVIDER=a2_aqi`. Personalized advice is unavailable:
-valid advisory requests return `503 advisory_unavailable` because the A2 exposure labels and
-recommendations cannot yet be justified. The backend does not save health profiles.
+The AQI model works when `PHAS_MODEL_PROVIDER=a2_aqi`. Advisory requests use that genuine estimate
+and a separate set of EPA AirNow-based rules to return profile-aware historical guidance. The
+recommendations are rule-based, not ML-generated medical advice or individual risk predictions.
+The backend does not save health profiles. See [guidance rules and sources](docs/advisory-guidance.md).
 
 ## Start here: Windows setup
 
@@ -98,7 +99,7 @@ All eight routes use JSON. Request dates must be `YYYY-MM-DD`; location IDs are 
 | GET | `/api/v1/air-quality/{location_id}/latest` | Last available historical record |
 | GET | `/api/v1/air-quality/{location_id}/history` | Date-filtered daily/monthly/yearly AQI |
 | POST | `/api/v1/predictions/aqi` | Real historical AQI estimate when enabled |
-| POST | `/api/v1/advisories` | Validates an adult profile; advice remains unavailable |
+| POST | `/api/v1/advisories` | Profile-aware historical guidance from genuine AQI plus AirNow rules |
 
 History requires `start_date` and `end_date`; `granularity` defaults to `daily`.
 Both dates are inclusive. For example:
@@ -125,6 +126,7 @@ Read [GET contracts](docs/api-contract.md), [POST contracts](docs/prediction-api
 | `app/schemas/` | Pydantic request/response contracts; rejects invalid or unexpected input |
 | `app/services/historical_data.py` | Verifies the genuine CSV, finds records and aggregates actual days |
 | `app/services/prediction.py` | Looks up a record, selects safe features and validates model results |
+| `app/services/advisory.py` | Applies documented guidance after inference, without changing data or model inputs |
 | `app/inference/` | Typed provider boundary, shared call lock and real A2 AQI adapter |
 | `assets/` | Genuine data/model files and their provenance; needed at runtime |
 | `tests/` | Regression, privacy, failure and genuine-model checks; synthetic fixtures stay here |
@@ -164,7 +166,8 @@ Get-FileHash .\assets\models\daily_aqi_regressor.joblib -Algorithm SHA256
 
 The data hash is `d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24`.
 The model hash is `40efcfb95ec28a468086a5b5f694377c1e5d391aa4df8e6c9d20f65542cfa6ff`.
-The latest results and exact audit scope are in [final verification](docs/phase5-verification.md).
+The current guidance results are in [advisory verification](docs/advisory-verification.md).
+The earlier [backend audit](docs/phase5-verification.md) remains a dated historical record.
 Coverage measures executed application code; it does not prove model accuracy or complete UI integration.
 
 Optional local performance check (starts and stops its own Uvicorn processes):
@@ -181,7 +184,8 @@ are not public-deployment capacity guarantees. The offline `scripts/audit_a2_mod
 
 - **Readiness 503:** inspect `error.details` and metadata. Set `a2_aqi` for model-enabled operation,
   install its lock, and check the original assets. Repair the cause and restart.
-- **Advisory 503:** expected. The model interpretation remains unresolved; do not retry or invent advice.
+- **Advisory 503:** check the error code: data or the AQI provider is unavailable. Enable `a2_aqi`,
+  verify its dependencies/assets and restart. Never replace the failure with invented guidance.
 - **Browser CORS error:** match the frontend origin exactly, including port, then restart.
 - **Port 8000 busy:** stop the other server or choose a different `--port`; update the frontend base URL.
 - **Temporary directory denied:** create `.cache/tmp` and set `$env:TEMP` and `$env:TMP` to its full path.
@@ -195,7 +199,8 @@ No new dependency is needed for this handoff.
 ## Team handoff and submission
 
 Issac owns FastAPI and backend tests. Boon Pin owns React/D3 and display/input mapping.
-Cheng Wei owns model interpretation, preprocessing and future advisory validation. Ashish owns team
+Cheng Wei owns model interpretation and preprocessing; the team should review the separate guidance
+rules before presenting them. Ashish owns team
 integration. The current frontend prototype still needs API wiring and changes to locations, date
 ranges, units and historical labels. Backend tests do not certify the completed website.
 
@@ -212,7 +217,9 @@ Personal machine paths in those records use portable placeholders; evidence and 
 
 The processed dataset was capped, aggregated and filled in A2. Raw observations and per-cell fill
 flags are missing, so completeness does not establish scientific accuracy. The regressor reconstructs
-a project-derived same-day index; it has not been validated for future prediction or medical guidance.
+a project-derived same-day index; it has not been validated for future prediction or clinical risk.
+Guidance applies general public-health precautions to this historical scenario; it is not a diagnosis.
+The earlier A2 cluster labels and recommendations remain unused and unvalidated.
 Reproduced AQI evaluation scores differ from saved notebook claims. Public `evaluation_metrics` stays
 `null`. Read [data provenance](docs/data-provenance.md) and the retained
 [model investigation](docs/phase3b-model-integration.md) for the evidence and limitations.

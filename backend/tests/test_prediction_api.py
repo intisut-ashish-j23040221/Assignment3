@@ -17,7 +17,7 @@ from app.core.config import BACKEND_DIR, Settings
 from app.inference.contracts import EnvironmentInput, ModelUnavailableError, ProviderError
 from app.inference.lifecycle import initialize_provider
 from app.main import create_app
-from app.schemas.prediction import AdvisoryResult, AQIEstimate, HealthVulnerability
+from app.schemas.prediction import AQIEstimate
 from app.services.historical_data import HistoricalDataService
 from tests.provider_fakes import RecordingProvider, profile_payload
 
@@ -108,13 +108,12 @@ def test_mapping_uses_genuine_historical_features(
         assert result["model_version"] == "test-aqi-v1"
         assert result["prediction_kind"] == "historical_same_day_estimate"
     else:
-        assert profile.model_dump() == payload["profile"]
+        assert profile is None  # Profiles stay downstream; the ML provider never receives them.
         assert "profile" not in result and "reference_aqi" not in result
-        assert (
-            result["health_vulnerability"]["target"] == "self_reported_fair_or_poor_general_health"
-        )
+        assert "health_vulnerability" not in result and "exposure_group" not in result
+        assert result["guidance_kind"] == "rule_based_airnow"
         assert result["prediction_kind"] == "historical_advisory_scenario"
-        assert result["model_bundle_version"] == "test-bundle-v1"
+        assert result["model_version"] == "test-aqi-v1"
 
 
 @pytest.mark.parametrize("field", ["age_years", *BOOLEAN_FIELDS])
@@ -141,7 +140,7 @@ def test_age_boundaries(bridge: TestClient, provider: RecordingProvider, age: in
         ).status_code
         == 200
     )
-    assert provider.calls[-1][2].age_years == age
+    assert provider.calls[-1][2] is None
 
 
 @pytest.mark.parametrize("field", BOOLEAN_FIELDS)
@@ -333,12 +332,13 @@ def test_invalid_aqi_shape_or_version(
 
 
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan"), True, "0.2", None])
-def test_invalid_vulnerability_output(
-    bridge: TestClient, provider: RecordingProvider, probability: object
-) -> None:
-    output = provider.advisory_output.model_dump()
-    output["health_vulnerability"]["probability"] = probability
-    provider.advisory_output = output
+def test_invalid_vulnerability_output(bridge, provider, probability):
+    # A model cannot smuggle a probability into the new AQI-only provider contract.
+    provider.aqi_output = {
+        "estimated_aqi": 12.5,
+        "model_version": "test-aqi-v1",
+        "health_vulnerability": {"probability": probability},
+    }
     response = bridge.post(ADVISORIES, json=body_for(ADVISORIES))
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "invalid_model_output"
@@ -358,41 +358,30 @@ def test_invalid_vulnerability_output(
         ("estimated_aqi", 501),
     ],
 )
-def test_invalid_advisory_output(
-    bridge: TestClient, provider: RecordingProvider, field: str, value: object
-) -> None:
-    output = provider.advisory_output.model_dump()
+def test_invalid_advisory_output(bridge, provider, field, value):
+    # Reject old provider-authored guidance fields and invalid numerical AQI values.
+    output = provider.aqi_output.model_dump()
     output[field] = value
-    provider.advisory_output = output
+    provider.aqi_output = output
     response = bridge.post(ADVISORIES, json=body_for(ADVISORIES))
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "invalid_model_output"
 
 
-def test_unvalidated_model_instances_are_revalidated(
-    bridge: TestClient, provider: RecordingProvider
-) -> None:
+def test_unvalidated_model_instances_are_revalidated(bridge, provider):
     provider.aqi_output = AQIEstimate.model_construct(estimated_aqi=-1, model_version="test-aqi-v1")
-    assert bridge.post(AQI, json=BASE).status_code == 500
-    provider.advisory_output = AdvisoryResult.model_construct(
-        estimated_aqi=12.5,
-        health_vulnerability=HealthVulnerability.model_construct(probability=float("nan")),
-        exposure_group={"id": "test-only", "label": "Synthetic test group"},
-        recommendations=["SYNTHETIC TEST"],
-        model_bundle_version="test-bundle-v1",
-    )
-    assert bridge.post(ADVISORIES, json=body_for(ADVISORIES)).status_code == 500
+    for path in [AQI, ADVISORIES]:
+        assert (
+            bridge.post(path, json=body_for(path)).json()["error"]["code"] == "invalid_model_output"
+        )
 
 
-@pytest.mark.parametrize("aqi,probability", [(0, 0), (500, 1)])
-def test_valid_output_boundaries(
-    bridge: TestClient, provider: RecordingProvider, aqi: int, probability: int
-) -> None:
-    output = provider.advisory_output.model_dump()
-    output["estimated_aqi"] = aqi
-    output["health_vulnerability"]["probability"] = probability
-    provider.advisory_output = output
-    assert bridge.post(ADVISORIES, json=body_for(ADVISORIES)).status_code == 200
+@pytest.mark.parametrize("aqi", [0, 500])
+def test_valid_output_boundaries(bridge, provider, aqi):
+    provider.aqi_output = AQIEstimate(estimated_aqi=aqi, model_version="test-aqi-v1")
+    response = bridge.post(ADVISORIES, json=body_for(ADVISORIES))
+    assert response.status_code == 200
+    assert response.json()["category_aqi"] == aqi
 
 
 def test_environment_is_frozen_and_forbids_targets(

@@ -3,13 +3,7 @@
 from typing import cast
 
 from app.inference.contracts import EnvironmentInput, ProviderMetadata
-from app.schemas.prediction import (
-    AdvisoryResult,
-    AQIEstimate,
-    ExposureGroup,
-    HealthProfile,
-    HealthVulnerability,
-)
+from app.schemas.prediction import AQIEstimate
 
 
 def profile_payload(**changes) -> dict:
@@ -31,7 +25,7 @@ class RecordingProvider:
     def __init__(self) -> None:
         self.load_calls = 0
         self.close_calls = 0
-        self.calls: list[tuple[str, EnvironmentInput, HealthProfile | None]] = []
+        self.calls: list[tuple[str, EnvironmentInput, None]] = []
         self.load_error: Exception | None = None
         self.close_error: Exception | None = None
         self.error: Exception | None = None
@@ -39,16 +33,8 @@ class RecordingProvider:
             ready=True,
             aqi_model_version="test-aqi-v1",
             bundle_version="test-bundle-v1",
-            exposure_groups={"test-only": "Synthetic test group"},
         )
         self.aqi_output: object = AQIEstimate(estimated_aqi=12.5, model_version="test-aqi-v1")
-        self.advisory_output: object = AdvisoryResult(
-            estimated_aqi=12.5,
-            health_vulnerability=HealthVulnerability(probability=0.25),
-            exposure_group=ExposureGroup(id="test-only", label="Synthetic test group"),
-            recommendations=["SYNTHETIC CONTRACT TEST ONLY; no health guidance."],
-            model_bundle_version="test-bundle-v1",
-        )
 
     def load(self) -> None:
         self.load_calls += 1
@@ -64,14 +50,6 @@ class RecordingProvider:
             raise self.error
         # Cast deliberately permits invalid objects in isolated output-validation tests.
         return cast(AQIEstimate, self.aqi_output)
-
-    def predict_advisory(
-        self, profile: HealthProfile, environment: EnvironmentInput
-    ) -> AdvisoryResult:
-        self.calls.append(("advisory", environment, profile))
-        if self.error is not None:
-            raise self.error
-        return cast(AdvisoryResult, self.advisory_output)
 
     def close(self) -> None:
         self.close_calls += 1

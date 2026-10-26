@@ -170,11 +170,11 @@ def test_mixed_repeated_and_concurrent_requests_use_real_inference(real_client):
         elif operation == "live":
             response = client.get("/health/live", headers=ORIGIN)
         elif operation == "advisory":
-            expected_status = 503
+            expected_status = 200
             response = client.post(
                 ADVISORY, json={**BASE, "profile": profile_payload()}, headers=ORIGIN
             )
-            assert response.json()["error"]["code"] == "advisory_unavailable"
+            assert response.json()["guidance_kind"] == "rule_based_airnow"
         else:
             expected_status = 422
             response = client.post(
@@ -302,7 +302,7 @@ def test_submitted_profile_is_not_retained_in_application_or_provider(real_clien
         profile_payload(**{SECRET: SECRET}),
     ]:
         response = client.post(ADVISORY, json={**BASE, "profile": profile})
-        assert response.status_code in {503, 422}
+        assert response.status_code in {200, 422}
         assert SECRET not in response.text + caplog.text
         assert vars(provider) == before
         assert "profile" not in app.state._state
@@ -323,7 +323,7 @@ def test_openapi_matches_frontend_contract_and_current_capabilities(real_client)
         operation = spec["paths"][path]["post"]
         assert set(operation["requestBody"]["content"]) == {"application/json"}
         assert {"200", "404", "415", "422", "500", "503"} <= set(operation["responses"])
-    assert "advisory_unavailable" in spec["paths"][ADVISORY]["post"]["description"]
+    assert "deterministic AirNow" in spec["paths"][ADVISORY]["post"]["description"]
     schemas = spec["components"]["schemas"]
     profile = schemas["HealthProfile"]
     assert set(profile["required"]) == set(profile_payload())
@@ -336,5 +336,5 @@ def test_openapi_matches_frontend_contract_and_current_capabilities(real_client)
     assert schemas["AQIPredictionResponse"]["properties"]["is_live"]["const"] is False
     metadata = client.get("/api/v1/metadata").json()
     assert metadata["capabilities"]["historical_aqi_estimation"] is True
-    assert metadata["capabilities"]["personalized_advisories"] is False
+    assert metadata["capabilities"]["personalized_advisories"] is True
     assert metadata["capabilities"]["future_forecasting"] is False

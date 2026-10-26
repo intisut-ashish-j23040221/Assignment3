@@ -11,12 +11,12 @@ from app.inference.lifecycle import ProviderBinding
 from app.schemas.prediction import (
     AdvisoryRequest,
     AdvisoryResponse,
-    AdvisoryResult,
     AQIEstimate,
     AQIPredictionRequest,
     AQIPredictionResponse,
     ProviderResult,
 )
+from app.services.advisory import ADVISORY_WARNINGS, build_guidance
 from app.services.historical_data import POLLUTANTS, HistoricalDataService, HistoricalRecord
 
 Result = TypeVar("Result", bound=ProviderResult)
@@ -82,43 +82,16 @@ class PredictionService:
         )
 
     def advisory(self, request: AdvisoryRequest) -> AdvisoryResponse:
-        record = self.data.record_on(request.location_id, request.date)
-        environment = self._environment(request.location_id, record)
-        if self.binding.status == "ready" and not self.binding.metadata.supports_advisories:
-            raise AppError(
-                503,
-                "advisory_unavailable",
-                "Personalized advisories are unavailable: A2 exposure labels and advice "
-                "are inconsistent with the trained clusters.",
-            )
-        result = self._invoke(
-            lambda: self.binding.provider.predict_advisory(request.profile, environment),
-            AdvisoryResult,
-        )
-        if (
-            result.model_bundle_version != self.binding.metadata.bundle_version
-            or self.binding.metadata.exposure_groups.get(result.exposure_group.id)
-            != result.exposure_group.label
-        ):
-            raise AppError(
-                500,
-                "invalid_model_output",
-                "The model result version or exposure group is invalid.",
-            )
+        # Reuse the exact validated AQI path. The profile never reaches the ML provider.
+        selection = AQIPredictionRequest(location_id=request.location_id, date=request.date)
+        estimate = self.predict_aqi(selection)
+        guidance = build_guidance(estimate.estimated_aqi, request.profile)
         return AdvisoryResponse(
-            location_id=request.location_id,
-            date=record.date,
-            data_version=self.data.manifest.version,
-            estimated_aqi=result.estimated_aqi,
-            health_vulnerability=result.health_vulnerability,
-            exposure_group=result.exposure_group,
-            recommendations=result.recommendations,
-            model_bundle_version=result.model_bundle_version,
-            warnings=[
-                HISTORICAL_WARNING,
-                (
-                    "Vulnerability refers to self-reported fair or poor general health, "
-                    "not a diagnosis."
-                ),
-            ],
+            **guidance.model_dump(),
+            location_id=estimate.location_id,
+            date=estimate.date,
+            data_version=estimate.data_version,
+            estimated_aqi=estimate.estimated_aqi,
+            model_version=estimate.model_version,
+            warnings=[*estimate.warnings, *ADVISORY_WARNINGS],
         )

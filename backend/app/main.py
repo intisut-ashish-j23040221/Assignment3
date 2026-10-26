@@ -62,7 +62,7 @@ def create_app(
         version="0.3.1",
         description=(
             "Historical air-quality data and trained-model AQI estimates. "
-            "Optional A2 historical AQI estimation; personalized advisories remain unavailable."
+            "A2 historical AQI estimation with separate profile-aware, rule-based AirNow guidance."
         ),
         lifespan=lifespan,
         debug=False,

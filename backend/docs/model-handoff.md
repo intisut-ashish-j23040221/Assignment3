@@ -1,3 +1,7 @@
+> Current interface: the provider supplies AQI only. Profile-aware guidance now runs downstream
+> using documented AirNow rules. See [current contracts](prediction-api.md) and
+> [guidance design](advisory-guidance.md). The original handoff below is historical evidence.
+
 > Phase 3B update: the user authorized the supplied A2 artifacts as the trained-model baseline.
 > A2AQIProvider implements the numerical AQI path. No Cheng Wei approval is inferred.
 > ProviderMetadata now has supports_advisories (default true for existing full providers) and

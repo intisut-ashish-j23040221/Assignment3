@@ -106,35 +106,26 @@ def test_real_numerical_reference_and_http_contract(case):
         assert client.get("/health/ready").status_code == 200
         metadata = client.get("/api/v1/metadata").json()
         assert metadata["capabilities"]["historical_aqi_estimation"] is True
-        assert metadata["capabilities"]["personalized_advisories"] is False
+        assert metadata["capabilities"]["personalized_advisories"] is True
         assert metadata["models"]["evaluation_metrics"] is None
         assert any("simulated" in text for text in metadata["limitations"])
 
 
-def test_advisory_is_unavailable_without_processing_or_retaining_profile(monkeypatch, caplog):
+def test_real_advisory_uses_aqi_without_passing_or_retaining_profile(caplog):
     provider = A2AQIProvider()
-    spy = Mock(side_effect=AssertionError("Must not invoke advisory"))
-    monkeypatch.setattr(provider, "predict_advisory", spy)
     with TestClient(create_app(Settings(_env_file=None), model_provider=provider)) as client:
-        profile = profile_payload()
         response = client.post(
             "/api/v1/advisories",
-            json={
-                "location_id": "california",
-                "date": "2021-01-01",
-                "profile": profile,
-            },
+            json={"location_id": "california", "date": "2021-01-01", "profile": profile_payload()},
         )
-        assert response.status_code == 503
-        assert response.json()["error"]["code"] == "advisory_unavailable"
+        assert response.status_code == 200
+        assert response.json()["estimated_aqi"] == pytest.approx(61.94636884631777, abs=1e-9)
+        assert response.json()["guidance_kind"] == "rule_based_airnow"
         assert response.headers["cache-control"] == "no-store"
         assert "age_years" not in response.text + caplog.text
-        assert spy.call_count == 0
-        # The method override itself is test instrumentation, not retained request state.
-        assert set(vars(provider)) - {"predict_advisory"} == {"artifact_path", "_model"}
+        assert not hasattr(provider, "predict_advisory")
+        assert set(vars(provider)) == {"artifact_path", "_model"}
         assert client.get("/api/v1/air-quality/california/latest").status_code == 200
-    with pytest.raises(ModelUnavailableError):
-        A2AQIProvider.predict_advisory(provider, None, None)
 
 
 def test_load_once_close_and_reload(rows, monkeypatch):
@@ -258,12 +249,10 @@ def test_concurrent_real_requests_repeat_exactly():
 
 
 def test_capability_metadata_keeps_full_provider_validation():
-    metadata = ProviderMetadata(
-        ready=True, aqi_model_version="v1", bundle_version="v1", supports_advisories=False
-    )
-    assert not metadata.supports_advisories
+    metadata = ProviderMetadata(ready=True, aqi_model_version="v1", bundle_version="v1")
+    assert metadata.ready
     with pytest.raises(ValidationError):
-        ProviderMetadata(ready=True, aqi_model_version="v1", bundle_version="v1")
+        ProviderMetadata(ready=True, aqi_model_version="v1")
     with pytest.raises(ValidationError):
         Settings(_env_file=None, model_provider="unknown")
 
@@ -316,8 +305,8 @@ def test_real_uvicorn_http_with_configured_a2_provider(monkeypatch):
                     "profile": profile_payload(),
                 },
             )
-            assert response.status_code == 503
-            assert response.json()["error"]["code"] == "advisory_unavailable"
+            assert response.status_code == 200
+            assert response.json()["guidance_kind"] == "rule_based_airnow"
     finally:
         server.should_exit = True
         thread.join(timeout=10)

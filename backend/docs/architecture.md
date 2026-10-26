@@ -10,6 +10,7 @@ React / Swagger
     -> historical data service (verified CSV snapshot)
     -> prediction service (explicit feature selection)
     -> model provider (saved scaler + trained regressor)
+    -> optional downstream guidance rules (profile stays here, outside the model)
     -> validated response + provenance + historical labels
 ```
 
@@ -22,7 +23,8 @@ missing optional libraries do not prevent liveness or historical-only operation.
 
 `/health/live` checks the process. `/health/ready` requires both data and model readiness. These are
 startup checks, not a guarantee that every later prediction will succeed. Metadata separately reports
-available operations, so ready AQI inference does not imply working personalized advice.
+available operations. Ready AQI inference enables the separate rule-based guidance service; it does
+not imply that the old clustering or any individual clinical-risk model has been validated.
 
 Settings come from process variables, then `backend/.env`, then defaults. Dataset and model paths
 are resolved relative to this package. No developer's Downloads folder is needed at runtime.
@@ -62,7 +64,8 @@ Use native units: NO2/SO2 in ppb, ozone in ppm, PM10/PM2.5 in ug/m3. No gas conv
 maximum is applied. Calendar features come from the selected historical date; Monday is weekday 0.
 The state flags reproduce the original one-hot encoding with California as the omitted baseline.
 
-`ModelProvider` defines `load`, `metadata`, `predict_aqi`, `predict_advisory` and `close`.
+`ModelProvider` defines `load`, `metadata`, `predict_aqi` and `close`. It receives no profile.
+`PredictionService.advisory()` reuses its validated AQI path and then calls `build_guidance()`.
 The binding keeps one shared lock around inference and result validation. This avoids overlapping
 calls into shared model state. Results must be finite, within 0–500, and use the loaded version.
 The response adds the historical reference AQI only after inference, for comparison.
@@ -71,19 +74,18 @@ A failed call returns an error, not a fallback number. A later call may recover 
 exception. Repairing startup files requires a restart; there is no hot artifact reload. There is
 no execution deadline for a stuck estimator or large-deployment capacity guarantee.
 
-## Why personalized advice is unavailable
+## Profile-aware guidance downstream of inference
 
-The classifier predicts self-reported fair/poor general health, not acute pollution harm. The
-exposure clustering used simulated vulnerability scores paired with AQI. Some saved group labels
-contradict their centroids, and recommendations lack a defensible mapping. Numerical execution alone
-cannot resolve those meanings. The shipped provider therefore declares `supports_advisories=False`.
+`app/services/advisory.py` uses the validated continuous estimate to select an AQI category and
+AirNow-based recommendations. It uses ceiling only for the guidance category and leaves the actual
+estimate unchanged. Asthma, COPD, heart disease and age 65+ select relevant precautions; other
+profile fields remain validated but do not add unsupported risk scores. Multiple conditions do not
+increase the category. The response has a separate guidance version and source links.
 
-The existing strict request and reserved response contracts remain available for future validated
-work. The current API returns `503 advisory_unavailable` without calling advisory inference or
-saving the submitted profile. Cheng Wei needs a justified group interpretation, reviewed advice,
-feature/preprocessing evidence and numerical reference cases before that capability can be enabled.
-See [model investigation](phase3b-model-integration.md) for the reproduced evidence; the older
-[handoff record](model-handoff.md) is retained as history, not the current setup guide.
+This replaces the unused vulnerability/cluster success contract. The old A2 classifier/clustering
+are not loaded or presented as clinically valid. Their investigation remains historical evidence.
+The new rules are general educational guidance for a historical scenario, with an explicit unknown
+pollutant limitation. See [rules and sources](advisory-guidance.md) and [POST contracts](prediction-api.md).
 
 ## Errors, privacy and browser integration
 

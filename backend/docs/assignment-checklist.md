@@ -7,8 +7,8 @@ does not mean the whole website, report or demonstration is complete.
 | Requirement / rubric item | Status | Evidence and remaining work |
 | --- | --- | --- |
 | FastAPI server using Uvicorn; code execution (2 points) | Backend verified | Real Uvicorn tests and fresh-package startup; full-site execution still needs team verification |
-| At least two appropriate HTTP methods; backend API design (4) | Backend verified | Six GET routes and two POST contracts; real AQI POST works, advisory POST honestly returns 503 |
-| JSON user input and predictions; AI model integration (3) | Partial overall | Trained A2 AQI regressor works with real historical features; health-profile validation works but personalized advice is unavailable |
+| At least two appropriate HTTP methods; backend API design (4) | Backend verified | Six GET routes and two POST contracts; both POST routes work with ready AQI inference; advisory output is explicitly rule-based |
+| JSON user input and predictions; AI model integration (3) | Backend functional; full-site acceptance pending | Real A2 AQI inference feeds separate profile-aware AirNow rules; no claim that the rules or A2 clusters are clinically validated ML advice |
 | Input validation and error handling (3) | Backend verified; frontend pending | Strict Pydantic fields, safe errors, boundary/failure/privacy tests; React must display errors correctly |
 | Frontend/backend communication (4) | Pending team integration | Real HTTP and CORS verified; current prototype has no API wiring, so seamless React communication is not yet demonstrated |
 | Real-time updates and responsiveness (4) | Partial | On-demand AQI requests and concurrent HTTP tests work; dynamic React/chart updates and device behavior still need demonstration |
@@ -17,7 +17,7 @@ does not mean the whole website, report or demonstration is complete.
 | API endpoint documentation (2) | Backend material ready | All eight routes documented with parameters, JSON examples and errors; at least four must appear in the report |
 | Setup README and packaged model | Backend verified | Windows instructions, base/dev/model locks, actual CSV and regressor; fresh environment requires no A2 ZIP at runtime |
 | Four interactive charts for HD; chart diversity/interactivity/clarity/performance | Pending frontend work | API supports historical filters and summaries; current prototype imports Recharts, so required D3 charts are not established; labels/browser performance need frontend verification |
-| At least three advanced functionalities based on model outcomes for HD | Not established | Do not count ordinary routes or unavailable advice as three completed advanced features; team must implement and demonstrate suitable features |
+| At least three advanced functionalities based on model outcomes for HD | Not established | This audit adds profile-aware rules but does not establish three completed advanced functionalities; the team must demonstrate the complete set |
 | UI (3) and UX (3) | Outside backend verification | Boon Pin/Ashish must demonstrate responsive layouts, loading/error states and accessible interaction |
 | Formatting/references (1), report and other deliverables | Pending team submission | Cover details, Harvard references, report page limit, meeting minutes, contribution form and video are not delivered by this backend audit |
 
@@ -30,8 +30,8 @@ not a change to backend behavior.
 ## Demonstration acceptance
 
 Show actual requests and results: locations, metadata, a historical chart request, an AQI prediction,
-invalid input, unavailable advice and recovery after correcting a request. Show the returned historical
-dates and units. Do not label repeated historical requests as a live data feed or future forecast.
+invalid input, rule-based guidance, missing-model errors and recovery after correcting a request.
+Show the returned historical dates and units. Do not label repeated historical requests as a live data feed or future forecast.
 
 The full video must cover all website interactions and desktop/tablet/mobile behavior, include all
 members and stay within 15 minutes. The team must keep the video accessible for grading, meet the
@@ -42,8 +42,8 @@ Those are team acceptance items, not claims made by passing backend tests.
 
 - **Issac:** review and explain FastAPI source, contracts, setup and tests; independently verify this handoff.
 - **Boon Pin:** wire React/D3 to returned fields, supported states/dates, actual units and capability flags.
-- **Cheng Wei:** resolve exposure-group interpretation and recommendation validity before enabling advice;
-  reconcile the saved AQI notebook metrics with the reproduced artifact evaluation.
+- **Cheng Wei:** review model interpretation and the separate guidance boundary; reconcile the saved
+  AQI notebook metrics with reproduced evaluation. Original exposure clusters remain unused.
 - **Ashish:** verify the connected application, dependency/setup instructions, final packaging and demonstration.
 
 The assignment permits AI support for learning, ideas and debugging but requires students to understand,
