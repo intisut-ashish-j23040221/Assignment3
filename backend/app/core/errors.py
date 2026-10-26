@@ -97,13 +97,18 @@ def register_exception_handlers(app: FastAPI) -> None:
             "json_invalid": "Request body is not valid JSON.",
         }
         # Do not echo Pydantic input, context or arbitrary validator messages.
-        details = [
-            ErrorDetail(
-                field=".".join(str(part) for part in error["loc"]),
-                message=messages.get(error["type"], "Invalid value."),
-            )
-            for error in exc.errors()
-        ]
+        details = []
+        seen = set()
+        for error in exc.errors():
+            # Extra-field names originate in the payload, and can themselves contain health
+            # information. Point at the containing object instead of echoing those names.
+            location = error["loc"][:-1] if error["type"] == "extra_forbidden" else error["loc"]
+            field = ".".join(str(part) for part in location)
+            message = messages.get(error["type"], "Invalid value.")
+            # Many unknown keys should produce one useful container error, not repeated details.
+            if (field, message) not in seen:
+                seen.add((field, message))
+                details.append(ErrorDetail(field=field, message=message))
         return error_response(
             request, 422, "validation_error", "Request validation failed.", details
         )

@@ -1,3 +1,8 @@
+> Phase 4 reliability update: unknown extra-field names are omitted from validation errors;
+> their details point to the containing body/body.profile object. Values remain private.
+> Prediction/advisory redirects also carry no-store. Recommended Uvicorn startup includes
+> --no-access-log; see frontend-integration.md and phase4-verification.md for verified behavior.
+
 > Phase 3B update: enable PHAS_MODEL_PROVIDER=a2_aqi for real historical AQI estimates.
 > The default unavailable mode retains the Phase 3A behavior described below.
 > The A2 provider returns 503 advisory_unavailable for valid advisory requests because source

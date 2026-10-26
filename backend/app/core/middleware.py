@@ -26,9 +26,16 @@ class RequestContextMiddleware:
             nonlocal response_started
             if message["type"] == "http.response.start":
                 response_started = True
-                headers = list(message.get("headers", []))
+                headers = [
+                    (key, value)
+                    for key, value in message.get("headers", [])
+                    if key.lower() != b"x-request-id"
+                ]
                 headers.append((b"x-request-id", request_id.encode("ascii")))
-                if scope.get("path") in {"/api/v1/predictions/aqi", "/api/v1/advisories"}:
+                if scope.get("path", "").rstrip("/") in {
+                    "/api/v1/predictions/aqi",
+                    "/api/v1/advisories",
+                }:
                     headers = [
                         (key, value) for key, value in headers if key.lower() != b"cache-control"
                     ]

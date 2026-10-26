@@ -1,0 +1,129 @@
+{
+  "measurement": "Actual local HTTP with real A2 inference",
+  "python": ".cache\\phase4-clean-venv\\Scripts\\python.exe",
+  "host": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "machine": "AMD64",
+    "logical_cpus": 16
+  },
+  "method": {
+    "startup": "Fresh Python interpreter/Uvicorn factory to first ready HTTP; OS caches not cleared; 1s probe timeout + 50ms retry delay",
+    "latency": "perf_counter; HTTP transfer and JSON parsing included; closed-loop workers; keepalive",
+    "advice": "Personalized advice remains unavailable; no recommendation workload"
+  },
+  "startup_runs": [
+    {
+      "graceful_shutdown": true,
+      "startup_ms": 4820.2725000010105,
+      "private_test_text_in_logs": false
+    },
+    {
+      "graceful_shutdown": true,
+      "startup_ms": 4774.536900004023,
+      "private_test_text_in_logs": false
+    },
+    {
+      "graceful_shutdown": true,
+      "startup_ms": 4790.46780000499,
+      "private_test_text_in_logs": false
+    }
+  ],
+  "aqi_scenarios": [
+    {
+      "concurrency": 1,
+      "requests": 64,
+      "failures": 0,
+      "duration_seconds": 0.24906380000174977,
+      "requests_per_second": 256.96227231556884,
+      "response_bytes": 763,
+      "min_ms": 3.4408999999868684,
+      "mean_ms": 3.8422140630700596,
+      "p50_ms": 3.751550000743009,
+      "p95_ms": 4.445164999197004,
+      "p99_ms": 5.229588997826794,
+      "max_ms": 5.550699999730568
+    },
+    {
+      "concurrency": 4,
+      "requests": 64,
+      "failures": 0,
+      "duration_seconds": 0.23590830000466667,
+      "requests_per_second": 271.29185365132963,
+      "response_bytes": 763,
+      "min_ms": 12.24039999942761,
+      "mean_ms": 14.61978906229433,
+      "p50_ms": 13.717199999518925,
+      "p95_ms": 24.74613499834954,
+      "p99_ms": 26.97572199824208,
+      "max_ms": 27.070600001025014
+    },
+    {
+      "concurrency": 8,
+      "requests": 64,
+      "failures": 0,
+      "duration_seconds": 0.22604090000095312,
+      "requests_per_second": 283.1346008608625,
+      "response_bytes": 763,
+      "min_ms": 14.04270000057295,
+      "mean_ms": 27.250346874552633,
+      "p50_ms": 27.009199999156408,
+      "p95_ms": 31.042304997754396,
+      "p99_ms": 41.71680399915203,
+      "max_ms": 43.171600002096966
+    },
+    {
+      "concurrency": 16,
+      "requests": 64,
+      "failures": 0,
+      "duration_seconds": 0.2214317999969353,
+      "requests_per_second": 289.0280438531674,
+      "response_bytes": 763,
+      "min_ms": 32.258399995043874,
+      "mean_ms": 52.09180937458768,
+      "p50_ms": 53.072899998369394,
+      "p95_ms": 60.54059000052802,
+      "p99_ms": 62.42164299786964,
+      "max_ms": 63.27459999738494
+    }
+  ],
+  "get_scenarios": [
+    {
+      "path": "/api/v1/metadata",
+      "requests": 20,
+      "failures": 0,
+      "response_bytes": 3530,
+      "min_ms": 1.975999999558553,
+      "mean_ms": 2.2644249998847954,
+      "p50_ms": 2.102299997204682,
+      "p95_ms": 2.7352599961886894,
+      "p99_ms": 4.072251996476551,
+      "max_ms": 4.4064999965485185
+    },
+    {
+      "path": "/api/v1/air-quality/california/history?start_date=2021-01-01&end_date=2023-12-31&granularity=daily",
+      "requests": 20,
+      "failures": 0,
+      "response_bytes": 127741,
+      "min_ms": 8.24319999810541,
+      "mean_ms": 8.997599997746875,
+      "p50_ms": 8.624599995528115,
+      "p95_ms": 10.945914996773356,
+      "p99_ms": 12.233582997505435,
+      "max_ms": 12.555499997688457
+    }
+  ],
+  "privacy_probe": {
+    "status": 422,
+    "private_text_in_error": false,
+    "no_store": true
+  },
+  "startup_summary": {
+    "min_ms": 4774.536900004023,
+    "mean_ms": 4795.092400003341,
+    "p50_ms": 4790.46780000499,
+    "p95_ms": 4817.292030001408,
+    "p99_ms": 4819.67640600109,
+    "max_ms": 4820.2725000010105
+  },
+  "verified_aqi_requests": 256
+}

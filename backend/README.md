@@ -8,6 +8,21 @@ Real AQI estimation is implemented; personalized advisories remain unavailable d
 source mapping inconsistencies. There is no future forecast or profile persistence.
 
 
+## Phase 4 reliability verification
+
+Phase 4 preserves the Phase 3B AQI provider and unavailable-advisory behavior. The model-enabled suite
+now has 341 passing tests and 100% measured application statement/branch coverage. New checks cover
+mixed concurrent requests, startup failures, restart recovery, safe transient failures and privacy.
+Unknown JSON/query field names are redacted from errors; duplicate container errors are collapsed.
+Prediction/advisory redirects also use no-store, and generated response request IDs stay unambiguous.
+
+See docs/phase4-verification.md for measured local performance and exact evidence, and
+docs/frontend-integration.md for the current prototype mismatches and concrete acceptance cases.
+No frontend wiring, model retraining, advisory generation or Phase 5 cleanup is included.
+
+Use --no-access-log in the server commands below so Uvicorn does not log request URLs. The app never
+logs profile bodies; the frontend must also keep profiles out of URLs and telemetry.
+
 ## Real A2 model setup (separate environment)
 
 Keep the existing .venv for the verified foundation. In backend/, use Python 3.13 (64-bit Windows
@@ -18,7 +33,7 @@ Keep the existing .venv for the verified foundation. In backend/, use Python 3.1
 .\.venv-model\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock -r requirements-model.lock
 .\.venv-model\Scripts\python.exe -m pip check
 $env:PHAS_MODEL_PROVIDER = "a2_aqi"
-.\.venv-model\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
+.\.venv-model\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app --no-access-log
 ~~~
 
 Runtime-only installs combine requirements.lock with requirements-model.lock instead of the dev lock.
@@ -82,7 +97,7 @@ A custom data path must point to bytes matching the approved provenance checksum
 From backend/:
 
 ~~~powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --reload-dir app --no-access-log
 ~~~
 
 Open http://127.0.0.1:8000/docs or http://127.0.0.1:8000/openapi.json.

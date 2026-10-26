@@ -1,0 +1,144 @@
+{
+  "python": "3.13.5 (tags/v3.13.5:6cb20a2, Jun 11 2025, 16:15:46) [MSC v.1943 64 bit (AMD64)]",
+  "platform": {
+    "implementation_name": "cpython",
+    "implementation_version": "3.13.5",
+    "os_name": "nt",
+    "platform_machine": "AMD64",
+    "platform_release": "11",
+    "platform_system": "Windows",
+    "platform_version": "10.0.26200",
+    "python_full_version": "3.13.5",
+    "platform_python_implementation": "CPython",
+    "python_version": "3.13",
+    "sys_platform": "win32"
+  },
+  "runtime_distributions": {
+    "annotated-doc": {
+      "version": "0.0.5",
+      "download_sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101"
+    },
+    "annotated-types": {
+      "version": "0.8.0",
+      "download_sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+    },
+    "anyio": {
+      "version": "4.15.1",
+      "download_sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101"
+    },
+    "click": {
+      "version": "8.5.0",
+      "download_sha256": "255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360"
+    },
+    "fastapi": {
+      "version": "0.162.0",
+      "download_sha256": "3785963de305dd09912426cb81f2d230fce98ab3521cdfe97265c8d14983128c"
+    },
+    "h11": {
+      "version": "0.16.0",
+      "download_sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+    },
+    "idna": {
+      "version": "3.20",
+      "download_sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+    },
+    "opentelemetry-api": {
+      "version": "1.45.1",
+      "download_sha256": "b31553efa588ae44bc306f863c785c5333a9ecc091248c6ee68b4b6c87fdedfb"
+    },
+    "pydantic": {
+      "version": "2.14.1",
+      "download_sha256": "9195d967ec791692a04438115466764fb8b9a27b31f14a760437694f40d6b454"
+    },
+    "pydantic_core": {
+      "version": "2.50.1",
+      "download_sha256": "7816e98acc08119dc0f340ab167048ecc54126316330c1f0caf7c6756c88e28f"
+    },
+    "pydantic-settings": {
+      "version": "2.16.1",
+      "download_sha256": "30f5313340da4e8f1b440d1910b92a5bc3ccbb6b4ba70ec2b8395bc921f418f5"
+    },
+    "python-dotenv": {
+      "version": "1.2.4",
+      "download_sha256": "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc"
+    },
+    "starlette": {
+      "version": "1.10.0",
+      "download_sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+    },
+    "typing_extensions": {
+      "version": "4.16.0",
+      "download_sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+    },
+    "typing-inspection": {
+      "version": "0.4.4",
+      "download_sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+    },
+    "uvicorn": {
+      "version": "0.54.0",
+      "download_sha256": "505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf"
+    },
+    "cloudpickle": {
+      "version": "3.1.2",
+      "download_sha256": "9acb47f6afd73f60dc1df93bb801b472f05ff42fa6c84167d25cb206be1fbf4a"
+    },
+    "joblib": {
+      "version": "1.6.0",
+      "download_sha256": "3dbbf9f6e4b592a2357b854608e980fe6390d131d7a82f011a377ef2ebef7aba"
+    },
+    "narwhals": {
+      "version": "2.27.1",
+      "download_sha256": "d057df13f5852b8e157596e82eb5e955fad267425df5e420e0ee9863da483b31"
+    },
+    "numpy": {
+      "version": "2.4.6",
+      "download_sha256": "c4fc99836233ea196540b17ab0983aff60ed07941751930f5f4d05bc3b3b7359"
+    },
+    "pandas": {
+      "version": "3.0.3",
+      "download_sha256": "a82d532a3351d435432cd913edbccaf8b8e01d4dd0e5ced5a8d2e8ecd94c7e44"
+    },
+    "python-dateutil": {
+      "version": "3.0.0",
+      "download_sha256": "3c79630202e4152c6add678446984236efe4f57e84d8e892aab0637bab82e9fd"
+    },
+    "scikit-learn": {
+      "version": "1.9.0",
+      "download_sha256": "5808d98f15c6bf6d9d96d2348c1997392a5888ce7097e664105f930c4bca1277"
+    },
+    "scipy": {
+      "version": "1.18.1",
+      "download_sha256": "559ed65f60c1af5a03f3912605a1b5114f522c7c32fb23c3376ae8f03219fe28"
+    },
+    "six": {
+      "version": "1.17.0",
+      "download_sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+    },
+    "threadpoolctl": {
+      "version": "3.7.0",
+      "download_sha256": "cd8b60b5641b45c67bbf73c64c843235fc2d8a480c87389f52f5dbee893b86be"
+    },
+    "tzdata": {
+      "version": "2026.5",
+      "download_sha256": "b683bd1b6659ddcd810ff02ad09ba821d4bf1065072805063eb35c49617905ac"
+    }
+  },
+  "locks": {
+    "requirements.lock": "d7c5f9363b3f1e0a2e992bae94d2153c1f1a99a584eb7ac372d0b936808e0070",
+    "requirements-model.lock": "371a9223139fb0d605596f4483fe1870446e237c1e91268976d74d764897547e",
+    "requirements-dev.lock": "f0faa7e80166a6552c59230efff966abb69e866de122c6080714e6e53119d33d"
+  },
+  "pytest_present": false,
+  "httpx2_present": false,
+  "pip_check": "No broken requirements found.",
+  "core_versions": {
+    "fastapi": "0.162.0",
+    "uvicorn": "0.54.0",
+    "pydantic": "2.14.1",
+    "scikit-learn": "1.9.0",
+    "numpy": "2.4.6",
+    "pandas": "3.0.3",
+    "scipy": "1.18.1",
+    "joblib": "1.6.0"
+  }
+}
