@@ -25,11 +25,11 @@ const NAV_ITEMS: { id: Page; label: string }[] = [
 // Malaysian DOE API scale with standard colour coding — H2, H6
 // Text colours verified WCAG AA: black on all except Hazardous (white, 10.02:1)
 const API_SCALE = [
-  { label: "Good",          range: "0–50",    bg: "#22c55e", text: "#000000", weight: "font-normal"  },
-  { label: "Moderate",      range: "51–100",  bg: "#eab308", text: "#000000", weight: "font-normal"  },
-  { label: "Unhealthy",     range: "101–200", bg: "#f97316", text: "#000000", weight: "font-semibold" },
-  { label: "Very Unhealthy",range: "201–300", bg: "#ef4444", text: "#000000", weight: "font-semibold" },
-  { label: "Hazardous",     range: ">300",    bg: "#7f1d1d", text: "#ffffff", weight: "font-bold"    },
+  { label: "Good", range: "0–50", bg: "#22c55e", text: "#000000", weight: "font-normal" },
+  { label: "Moderate", range: "51–100", bg: "#eab308", text: "#000000", weight: "font-normal" },
+  { label: "Unhealthy", range: "101–200", bg: "#f97316", text: "#000000", weight: "font-semibold" },
+  { label: "Very Unhealthy", range: "201–300", bg: "#ef4444", text: "#000000", weight: "font-semibold" },
+  { label: "Hazardous", range: ">300", bg: "#7f1d1d", text: "#ffffff", weight: "font-bold" },
 ];
 
 const ONBOARDING_STEPS = [
@@ -75,9 +75,9 @@ const LAST_24H_DATA = [
 
 // Historical — daily readings for Dec 2024
 const HISTORICAL_DAILY = [
-  { period: "Dec 1",  api: 58 }, { period: "Dec 2",  api: 62 }, { period: "Dec 3",  api: 65 },
-  { period: "Dec 4",  api: 70 }, { period: "Dec 5",  api: 68 }, { period: "Dec 6",  api: 72 },
-  { period: "Dec 7",  api: 75 }, { period: "Dec 8",  api: 80 }, { period: "Dec 9",  api: 77 },
+  { period: "Dec 1", api: 58 }, { period: "Dec 2", api: 62 }, { period: "Dec 3", api: 65 },
+  { period: "Dec 4", api: 70 }, { period: "Dec 5", api: 68 }, { period: "Dec 6", api: 72 },
+  { period: "Dec 7", api: 75 }, { period: "Dec 8", api: 80 }, { period: "Dec 9", api: 77 },
   { period: "Dec 10", api: 74 }, { period: "Dec 11", api: 69 }, { period: "Dec 12", api: 65 },
   { period: "Dec 13", api: 62 }, { period: "Dec 14", api: 68 }, { period: "Dec 15", api: 73 },
   { period: "Dec 16", api: 78 }, { period: "Dec 17", api: 82 }, { period: "Dec 18", api: 85 },
@@ -141,7 +141,7 @@ function ChartTooltip({ active, payload, label }: {
 function APIReferenceLines() {
   return (
     <>
-      <ReferenceLine y={50}  stroke="#eab308" strokeDasharray="4 3" strokeWidth={1.5} label={{ value: "50 — Moderate", position: "insideTopRight", fontSize: 10, fill: "#92400e" }} />
+      <ReferenceLine y={50} stroke="#eab308" strokeDasharray="4 3" strokeWidth={1.5} label={{ value: "50 — Moderate", position: "insideTopRight", fontSize: 10, fill: "#92400e" }} />
       <ReferenceLine y={100} stroke="#f97316" strokeDasharray="4 3" strokeWidth={1.5} label={{ value: "100 — Unhealthy", position: "insideTopRight", fontSize: 10, fill: "#c2410c" }} />
     </>
   );
@@ -339,18 +339,16 @@ function MobileNav({
                 <button
                   key={item.id}
                   onClick={() => handleNav(item.id)}
-                  className={`flex flex-col px-4 min-h-[52px] justify-center text-sm border-b border-gray-100 text-left transition-colors ${
-                    page === item.id
-                      ? "bg-brand-header text-white font-medium"
-                      : "text-gray-800 hover:bg-brand-header/10"
-                  }`}
+                  className={`flex flex-col px-4 min-h-[52px] justify-center text-sm border-b border-gray-100 text-left transition-colors ${page === item.id
+                    ? "bg-brand-header text-white font-medium"
+                    : "text-gray-800 hover:bg-brand-header/10"
+                    }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span className={`w-5 h-5 flex items-center justify-center border text-xs font-mono flex-shrink-0 ${
-                      page === item.id
-                        ? "border-white/40 bg-white/20 text-white"
-                        : "border-gray-300 bg-gray-100 text-gray-500"
-                    }`}>
+                    <span className={`w-5 h-5 flex items-center justify-center border text-xs font-mono flex-shrink-0 ${page === item.id
+                      ? "border-white/40 bg-white/20 text-white"
+                      : "border-gray-300 bg-gray-100 text-gray-500"
+                      }`}>
                       {i + 1}
                     </span>
                     {item.label}
@@ -480,11 +478,10 @@ function StatusNotice({
 }) {
   return (
     <div
-      className={`flex items-start justify-between gap-3 border-l-4 px-4 py-3 mb-4 text-sm ${
-        type === "success"
-          ? "border-l-brand-cta bg-brand-cta/10 text-black"
-          : "border-l-brand-secondary bg-brand-secondary/10 text-brand-header"
-      }`}
+      className={`flex items-start justify-between gap-3 border-l-4 px-4 py-3 mb-4 text-sm ${type === "success"
+        ? "border-l-brand-cta bg-brand-cta/10 text-black"
+        : "border-l-brand-secondary bg-brand-secondary/10 text-brand-header"
+        }`}
       role="status"
     >
       <span>{type === "success" ? "✓ " : "ℹ "}{message}</span>
@@ -504,11 +501,11 @@ function StatusNotice({
 // H6 - Status badge uses the same colour scale as APIScaleReference for consistency (H4).
 // All contrast ratios verified ≥ 4.5:1 against their text colour.
 const STATUS_BADGE_COLOURS: Record<string, { bg: string; text: string; weight: string }> = {
-  Good:            { bg: "#22c55e", text: "#000000", weight: "font-normal"  },
-  Moderate:        { bg: "#eab308", text: "#000000", weight: "font-normal"  },
-  Unhealthy:       { bg: "#f97316", text: "#000000", weight: "font-semibold" },
-  "Very Unhealthy":{ bg: "#ef4444", text: "#000000", weight: "font-semibold" },
-  Hazardous:       { bg: "#7f1d1d", text: "#ffffff", weight: "font-bold"    },
+  Good: { bg: "#22c55e", text: "#000000", weight: "font-normal" },
+  Moderate: { bg: "#eab308", text: "#000000", weight: "font-normal" },
+  Unhealthy: { bg: "#f97316", text: "#000000", weight: "font-semibold" },
+  "Very Unhealthy": { bg: "#ef4444", text: "#000000", weight: "font-semibold" },
+  Hazardous: { bg: "#7f1d1d", text: "#ffffff", weight: "font-bold" },
 };
 
 function StatusBadge({ status }: { status: string }) {
@@ -527,10 +524,10 @@ function StatusBadge({ status }: { status: string }) {
 // H6/H10: pollutant reference data — full names + safe threshold context
 const POLLUTANTS = [
   { label: "PM2.5", value: "24 µg/m³", name: "Fine Particles", note: "Safe: <25 µg/m³" },
-  { label: "PM10",  value: "38 µg/m³", name: "Coarse Particles", note: "Safe: <50 µg/m³" },
-  { label: "O3",    value: "61 ppb",   name: "Ozone", note: "Safe: <70 ppb" },
-  { label: "NO2",   value: "18 ppb",   name: "Nitrogen Dioxide", note: "Safe: <100 ppb" },
-  { label: "CO",    value: "0.4 ppm",  name: "Carbon Monoxide", note: "Safe: <9 ppm" },
+  { label: "PM10", value: "38 µg/m³", name: "Coarse Particles", note: "Safe: <50 µg/m³" },
+  { label: "O3", value: "61 ppb", name: "Ozone", note: "Safe: <70 ppb" },
+  { label: "NO2", value: "18 ppb", name: "Nitrogen Dioxide", note: "Safe: <100 ppb" },
+  { label: "CO", value: "0.4 ppm", name: "Carbon Monoxide", note: "Safe: <9 ppm" },
 ];
 
 function CurrentAirQuality({
@@ -685,7 +682,7 @@ function CurrentAirQuality({
 
 // ─── Page 2: Historical ───────────────────────────────────────────────────────
 function Historical() {
-  const [view, setView] = useState<"daily" | "monthly" | "yearly">("monthly");
+  const [view, setView] = useState < "daily" | "monthly" | "yearly" > ("monthly");
   const [location, setLocation] = useState("Kuala Lumpur");
   const [from, setFrom] = useState("2024-01-01");
   const [to, setTo] = useState("2024-12-31");
@@ -747,11 +744,10 @@ function Historical() {
                 <button
                   key={v}
                   onClick={() => setView(v)}
-                  className={`flex-1 text-xs min-h-[44px] capitalize font-medium ${
-                    view === v
-                      ? "bg-gray-700 text-white"
-                      : "bg-white text-black hover:bg-gray-100"
-                  }`}
+                  className={`flex-1 text-xs min-h-[44px] capitalize font-medium ${view === v
+                    ? "bg-gray-700 text-white"
+                    : "bg-white text-black hover:bg-gray-100"
+                    }`}
                 >
                   {v}
                 </button>
@@ -791,60 +787,60 @@ function Historical() {
           )}
         </SectionLabel>
         <div style={{ width: "100%", height: 220 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          {dView === "daily" ? (
-            <LineChart data={HISTORICAL_DATA[dView]} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis
-                dataKey="period"
-                tick={{ fontSize: 10, fill: "#6b7280" }}
-                interval={4}
-                tickLine={false}
-              />
-              <YAxis
-                domain={[0, 180]}
-                tick={{ fontSize: 10, fill: "#6b7280" }}
-                tickLine={false}
-                axisLine={false}
-                width={30}
-              />
-              <Tooltip content={<ChartTooltip />} />
-              <APIReferenceLines />
-              <Line
-                type="monotone"
-                dataKey="api"
-                stroke="#294A70"
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ fill: "#F4A022", r: 5, strokeWidth: 0 }}
-              />
-            </LineChart>
-          ) : (
-            <BarChart data={HISTORICAL_DATA[dView]} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-              <XAxis
-                dataKey="period"
-                tick={{ fontSize: 10, fill: "#6b7280" }}
-                tickLine={false}
-              />
-              <YAxis
-                domain={[0, 180]}
-                tick={{ fontSize: 10, fill: "#6b7280" }}
-                tickLine={false}
-                axisLine={false}
-                width={30}
-              />
-              <Tooltip content={<ChartTooltip />} />
-              <APIReferenceLines />
-              <Bar
-                dataKey="api"
-                fill="#294A70"
-                radius={[2, 2, 0, 0]}
-                activeBar={{ fill: "#F4A022" }}
-              />
-            </BarChart>
-          )}
-        </ResponsiveContainer>
+          <ResponsiveContainer width="100%" height="100%">
+            {dView === "daily" ? (
+              <LineChart data={HISTORICAL_DATA[dView]} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <XAxis
+                  dataKey="period"
+                  tick={{ fontSize: 10, fill: "#6b7280" }}
+                  interval={4}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[0, 180]}
+                  tick={{ fontSize: 10, fill: "#6b7280" }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={30}
+                />
+                <Tooltip content={<ChartTooltip />} />
+                <APIReferenceLines />
+                <Line
+                  type="monotone"
+                  dataKey="api"
+                  stroke="#294A70"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ fill: "#F4A022", r: 5, strokeWidth: 0 }}
+                />
+              </LineChart>
+            ) : (
+              <BarChart data={HISTORICAL_DATA[dView]} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                <XAxis
+                  dataKey="period"
+                  tick={{ fontSize: 10, fill: "#6b7280" }}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[0, 180]}
+                  tick={{ fontSize: 10, fill: "#6b7280" }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={30}
+                />
+                <Tooltip content={<ChartTooltip />} />
+                <APIReferenceLines />
+                <Bar
+                  dataKey="api"
+                  fill="#294A70"
+                  radius={[2, 2, 0, 0]}
+                  activeBar={{ fill: "#F4A022" }}
+                />
+              </BarChart>
+            )}
+          </ResponsiveContainer>
         </div>
       </Card>
 
@@ -965,30 +961,72 @@ function Forecast({
 }
 
 // ─── Page 4: Health Profile ───────────────────────────────────────────────────
+// Replace your existing HealthProfile component with this version:
 function HealthProfile({
   onNavigate,
   onProfileSave,
   redirected,
   onDismissRedirect,
+  setPredictionResult, // <--- New prop to store real AI output
 }: {
   onNavigate: (p: Page) => void;
   onProfileSave: () => void;
   redirected: boolean;
   onDismissRedirect: () => void;
+  setPredictionResult: (res: any) => void;
 }) {
   const [saved, setSaved] = useState(false);
   const [countdown, setCountdown] = useState(3);
-  const [age, setAge] = useState("42");
-  const [ageTouched, setAgeTouched] = useState(false);
-  const ageNum = parseInt(age, 10);
-  const ageError = age === "" || isNaN(ageNum) || ageNum < 1 || ageNum > 120;
-  // H3 + Fitts: two-step confirm prevents accidental reset of health data
-  const [resetPending, setResetPending] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState("");
 
-  const handleSave = () => {
-    setSaved(true);
-    onProfileSave();
-    setCountdown(3);
+  // Form state mapped to FastAPI Pydantic schema
+  const [age, setAge] = useState("42");
+  const [bmi, setBmi] = useState("24.5");
+  const [condition, setCondition] = useState("Asthma");
+  const [aqiExposure, setAqiExposure] = useState("75");
+
+  const ageNum = parseInt(age, 10);
+  const ageError = age === "" || isNaN(ageNum) || ageNum < 18 || ageNum > 85;
+
+  const handleSave = async () => {
+    if (ageError) return;
+    setLoading(true);
+    setApiError("");
+
+    try {
+      // Construct payload matching backend PredictionRequest schema
+      const payload = {
+        age: parseInt(age, 10),
+        bmi: parseFloat(bmi),
+        has_asthma: condition === "Asthma" ? 1 : 0,
+        has_copd: condition === "COPD" ? 1 : 0,
+        has_hypertension: condition === "Heart disease" ? 1 : 0,
+        is_smoker: 0,
+        daily_aqi_exposure: parseFloat(aqiExposure),
+      };
+
+      // Call FastAPI backend
+      const response = await fetch("http://localhost:8000/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to connect to AI prediction server.");
+      }
+
+      const result = await response.json();
+      setPredictionResult(result); // Save real model output
+      setSaved(true);
+      onProfileSave();
+      setCountdown(3);
+    } catch (err: any) {
+      setApiError(err.message || "Error communicating with backend.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -998,157 +1036,55 @@ function HealthProfile({
     return () => clearTimeout(t);
   }, [saved, countdown, onNavigate]);
 
-  const handleResetRequest = () => setResetPending(true);
-  const handleResetConfirm = () => setResetPending(false); // prototype: clears confirm state only
-  const handleResetCancel = () => setResetPending(false);
-
   return (
     <div>
-      <PageHeading title="Health Profile" breadcrumb="Home / Health Profile" />
+      <PageHeading title="Health Profile (AI Powered)" breadcrumb="Home / Health Profile" />
 
-      {/* H1, H3: explain redirect so user knows why they landed here */}
       {redirected && (
-        <StatusNotice
-          type="info"
-          message="Please complete your health profile to receive personalised air-quality advice."
-          onDismiss={onDismissRedirect}
-        />
+        <StatusNotice type="info" message="Please complete your health profile to receive personalised air-quality advice." onDismiss={onDismissRedirect} />
       )}
 
-      {/* H1: success pop-up — Visibility of System Status */}
+      {apiError && <div className="mb-4 p-3 bg-red-100 text-red-700 text-xs font-mono">{apiError}</div>}
+
       {saved && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white border-2 border-brand-header w-full max-w-sm mx-4 p-6 text-center shadow-xl">
-            <div className="w-12 h-12 rounded-full bg-green-100 border-2 border-green-500 flex items-center justify-center mx-auto mb-4">
-              <span className="text-green-600 text-xl font-bold">✓</span>
-            </div>
-            <h2 className="font-heading font-semibold text-brand-header text-base mb-1">Profile Saved</h2>
-            <p className="text-sm text-black mb-4">
-              Taking you to My Advisory in{" "}
-              <span className="font-semibold text-brand-header">{countdown}</span> second{countdown !== 1 ? "s" : ""}…
-            </p>
-            <button
-              onClick={() => { setCountdown(0); }}
-              className="bg-brand-cta text-black text-sm font-semibold px-5 min-h-[44px] hover:opacity-90 transition-opacity"
-            >
-              Go Now →
-            </button>
+            <h2 className="font-heading font-semibold text-brand-header text-base mb-1">AI Prediction Successful</h2>
+            <p className="text-sm text-black mb-4">Taking you to My Advisory in <span className="font-semibold">{countdown}</span>s…</p>
+            <button onClick={() => setCountdown(0)} className="bg-brand-cta text-black text-sm font-semibold px-5 min-h-[44px]">Go Now →</button>
           </div>
         </div>
       )}
 
-      <Card className="mb-4 bg-gray-50">
-        <p className="text-sm text-black">
-          Enter your health details so the system can provide personalised air-quality advice.
-        </p>
-      </Card>
-
-      {/* Miller's Law: chunked into 2 groups with clear labels */}
       <Card>
         <div className="flex flex-col gap-6">
-
-          {/* Group 1: Personal Information */}
           <fieldset>
-            <legend className="text-xs font-mono text-brand-header uppercase tracking-widest border-b-2 border-brand-header/20 w-full pb-1 mb-4">
-              Personal Information
-            </legend>
+            <legend className="text-xs font-mono text-brand-header uppercase tracking-widest border-b-2 border-brand-header/20 w-full pb-1 mb-4">Personal & Clinical Information</legend>
             <div className="flex flex-col gap-4">
-              {/* H5: age validation — error message + disabled save on invalid input */}
-              <Field label="Age" hint="Enter a value between 1 and 120">
-                <input
-                  type="number"
-                  value={age}
-                  onChange={(e) => { setAge(e.target.value); setAgeTouched(true); }}
-                  onBlur={() => setAgeTouched(true)}
-                  min={1}
-                  max={120}
-                  placeholder="e.g. 42"
-                  className={`border text-sm px-3 w-full md:w-32 font-mono min-h-[44px] ${ageTouched && ageError ? "border-red-500 bg-red-50" : "border-gray-400"}`}
-                />
-                {ageTouched && ageError && (
-                  <span className="text-xs text-red-600 font-medium">Please enter a valid age between 1 and 120.</span>
-                )}
+              <Field label="Age (18–85)" hint="Required for AI model inference">
+                <input type="number" value={age} onChange={(e) => setAge(e.target.value)} className="border border-gray-400 text-sm px-3 w-full md:w-32 font-mono min-h-[44px]" />
+              </Field>
+              <Field label="BMI Index">
+                <input type="number" step="0.1" value={bmi} onChange={(e) => setBmi(e.target.value)} className="border border-gray-400 text-sm px-3 w-full md:w-32 font-mono min-h-[44px]" />
               </Field>
               <Field label="Medical Condition">
-                <select className="border border-gray-400 text-sm px-3 bg-white w-full min-h-[44px]">
+                <select value={condition} onChange={(e) => setCondition(e.target.value)} className="border border-gray-400 text-sm px-3 bg-white w-full min-h-[44px]">
                   <option>Asthma</option>
                   <option>None</option>
                   <option>Heart disease</option>
                   <option>COPD</option>
-                  <option>Allergic rhinitis</option>
-                  <option>Diabetes</option>
                 </select>
+              </Field>
+              <Field label="Estimated Daily AQI Exposure">
+                <input type="number" value={aqiExposure} onChange={(e) => setAqiExposure(e.target.value)} className="border border-gray-400 text-sm px-3 w-full md:w-32 font-mono min-h-[44px]" />
               </Field>
             </div>
           </fieldset>
 
-          {/* Group 2: Activity — Miller: separate chunk */}
-          <fieldset>
-            <legend className="text-xs font-mono text-brand-header uppercase tracking-widest border-b-2 border-brand-header/20 w-full pb-1 mb-4">
-              Activity
-            </legend>
-            <div className="flex flex-col gap-4">
-              <Field label="Outdoor Activity Level">
-                <select className="border border-gray-400 text-sm px-3 bg-white w-full min-h-[44px]">
-                  <option>Moderate outdoor activity</option>
-                  <option>Low (mostly indoors)</option>
-                  <option>High (frequent outdoor work/sport)</option>
-                </select>
-              </Field>
-              <Field label="Planned Outdoor Activity Tomorrow">
-                <select className="border border-gray-400 text-sm px-3 bg-white w-full min-h-[44px]">
-                  <option>Exercise or sport</option>
-                  <option>None (staying indoors)</option>
-                  <option>Light walking</option>
-                  <option>Commuting only</option>
-                  <option>Outdoor work</option>
-                </select>
-              </Field>
-            </div>
-          </fieldset>
-
-          {/* H4: primary action; Fitts: full-width on mobile */}
           <div className="border-t border-gray-200 pt-4">
-            <PrimaryButton
-              onClick={handleSave}
-              className={`w-full md:w-auto ${ageError ? "opacity-40 cursor-not-allowed" : ""}`}
-              disabled={ageError}
-            >
-              Save Profile & View My Advisory
+            <PrimaryButton onClick={handleSave} className="w-full md:w-auto" disabled={loading}>
+              {loading ? "Running AI Model..." : "Save Profile & Run AI Prediction"}
             </PrimaryButton>
-            {ageError && (
-              <p className="text-xs text-red-600 mt-2">Please fix the errors above before saving.</p>
-            )}
-
-            {/* Fitts + H3: Reset is visually separated and requires two taps to confirm.
-                A destructive action must never sit beside a primary CTA at equal weight. */}
-            <div className="mt-4 pt-4 border-t border-dashed border-gray-200">
-              {!resetPending ? (
-                <button
-                  onClick={handleResetRequest}
-                  className="text-xs text-brand-header underline hover:opacity-70 min-h-[44px] flex items-center"
-                >
-                  Reset to Default
-                </button>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs text-black font-medium">
-                    Reset all fields to default values?
-                  </p>
-                  <div className="flex gap-2">
-                    <SecondaryButton onClick={handleResetConfirm} className="flex-1 md:flex-none text-xs">
-                      Yes, Reset
-                    </SecondaryButton>
-                    <PrimaryButton
-                      onClick={handleResetCancel}
-                      className="flex-1 md:flex-none text-xs"
-                    >
-                      Cancel
-                    </PrimaryButton>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
         </div>
       </Card>
@@ -1157,80 +1093,33 @@ function HealthProfile({
 }
 
 // ─── Page 5: My Advisory ──────────────────────────────────────────────────────
-function MyAdvisory({ onNavigate }: { onNavigate: (p: Page) => void }) {
+function MyAdvisory({ onNavigate, predictionResult }: { onNavigate: (p: Page) => void; predictionResult: any }) {
+  const riskLabel = predictionResult ? predictionResult.risk_category : "Moderate Risk (Default)";
+  const apiValue = predictionResult ? predictionResult.daily_aqi_exposure || 118 : 118;
+  const confidence = predictionResult ? (predictionResult.confidence_score * 100).toFixed(1) : "85.0";
+
   return (
     <div>
-      <PageHeading title="My Advisory" breadcrumb="Home / My Advisory" />
+      <PageHeading title="My Advisory (AI Model Results)" breadcrumb="Home / My Advisory" />
 
-      {/* Miller: 2 summary cards — compact, within chunk limit */}
       <div className="flex flex-col md:grid md:grid-cols-2 gap-3 mb-3">
         <Card className="flex flex-col items-center justify-center text-center py-5">
-          <SectionLabel>Health Risk Level</SectionLabel>
-          <div className="text-3xl font-bold text-black my-2">HIGH RISK</div>
-          <p className="text-xs text-black">Based on your profile and tomorrow's forecast</p>
+          <SectionLabel>AI Predicted Risk Level</SectionLabel>
+          <div className="text-3xl font-bold text-black my-2">{riskLabel}</div>
+          <p className="text-xs text-black">Model Confidence: {confidence}%</p>
         </Card>
         <Card className="flex flex-col items-center justify-center text-center py-5">
-          <SectionLabel>Tomorrow's Predicted API</SectionLabel>
-          <div className="text-3xl font-bold text-black my-2">118</div>
-          {/* H6: visual weight badge for Unhealthy */}
-          <StatusBadge status="Unhealthy" />
-          <p className="text-xs text-black mt-1">Kuala Lumpur · 4 Sep 2026</p>
+          <SectionLabel>Analyzed Exposure Level</SectionLabel>
+          <div className="text-3xl font-bold text-black my-2">{apiValue}</div>
+          <StatusBadge status={predictionResult?.predicted_risk === 1 ? "Unhealthy" : "Moderate"} />
         </Card>
       </div>
 
-      {/* Miller: 4 recommendations — within 7±2 */}
       <Card className="mb-3">
-        <SectionLabel>Personalised Recommendations</SectionLabel>
-        <ul className="mt-2 flex flex-col gap-3" role="list">
-          {[
-            "Avoid outdoor sports or strenuous workouts; shift exercise to an indoor environment.",
-            "Keep quick-relief asthma medication (inhaler) readily accessible throughout the day.",
-            "Wear a well-fitted N95/P2 respirator mask if outdoor exposure is unavoidable.",
-            "Keep windows closed and run an indoor air purifier, especially during peak afternoon hours.",
-          ].map((rec, i) => (
-            <li key={i} className="flex gap-3 items-start text-sm text-black">
-              <span className="mt-0.5 w-6 h-6 flex-shrink-0 border border-gray-400 bg-gray-100 flex items-center justify-center text-xs font-mono text-black">
-                {i + 1}
-              </span>
-              <span className="leading-relaxed">{rec}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      {/* H2, H6: "Why" section removes recall burden */}
-      <Card className="mb-3 bg-gray-50">
-        <SectionLabel>Why you are seeing this advice</SectionLabel>
-        <div className="mt-2 flex flex-col md:grid md:grid-cols-3 gap-3 text-sm text-black">
-          {[
-            {
-              label: "Profile",
-              text: "Age 42, diagnosed with Asthma. Classified as a sensitive individual requiring elevated caution.",
-            },
-            {
-              label: "Forecast",
-              text: "Predicted API of 118 tomorrow places air quality in the Unhealthy range.",
-            },
-            {
-              label: "Planned Activity",
-              text: "Exercise or sport is a high-exertion outdoor activity, increasing exposure to airborne pollutants.",
-            },
-          ].map((item) => (
-            <div key={item.label} className="border border-gray-200 bg-white p-3">
-              <div className="text-xs font-mono text-black mb-1">{item.label}</div>
-              <p>{item.text}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* H3: user control — always able to revise profile */}
-      <Card className="bg-white flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <p className="text-sm text-black">Update your health details to refine this advisory.</p>
-        {/* H4: secondary action */}
-        <SecondaryButton onClick={() => onNavigate("profile")} className="w-full md:w-auto">
-          Edit Health Profile
-        </SecondaryButton>
+        <SectionLabel>AI-Generated Recommendation</SectionLabel>
+        <p className="text-sm text-black leading-relaxed mt-2">
+          {predictionResult ? predictionResult.recommendation : "Complete your health profile to generate real-time AI recommendations based on your personal indicators."}
+        </p>
       </Card>
     </div>
   );
@@ -1238,8 +1127,8 @@ function MyAdvisory({ onNavigate }: { onNavigate: (p: Page) => void }) {
 
 // ─── App Shell ────────────────────────────────────────────────────────────────
 export default function App() {
-  const [page, setPage] = useState<Page>("air-quality");
-  const [pageHistory, setPageHistory] = useState<Page[]>([]);
+  const [page, setPage] = useState < Page > ("air-quality");
+  const [pageHistory, setPageHistory] = useState < Page[] > ([]);
   const [showOnboarding, setShowOnboarding] = useState(true);
   const [profileSaved, setProfileSaved] = useState(false);
   const [redirectedToProfile, setRedirectedToProfile] = useState(false);
@@ -1295,11 +1184,10 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`relative px-4 text-xs font-medium transition-colors flex flex-col items-center justify-center gap-0.5 border-b-2 ${
-                  page === item.id
-                    ? "border-brand-cta text-white bg-white/10"
-                    : "border-transparent text-white/70 hover:text-white hover:bg-white/10"
-                }`}
+                className={`relative px-4 text-xs font-medium transition-colors flex flex-col items-center justify-center gap-0.5 border-b-2 ${page === item.id
+                  ? "border-brand-cta text-white bg-white/10"
+                  : "border-transparent text-white/70 hover:text-white hover:bg-white/10"
+                  }`}
               >
                 <span>{item.label}</span>
                 {item.id === "advisory" && !profileSaved && page !== item.id && (
