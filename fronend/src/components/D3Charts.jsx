@@ -1,45 +1,861 @@
-// frontend/src/api/client.js
-const API_BASE_URL = 'http://localhost:8000/api';
+// frontend/src/components/D3Charts.jsx
+import React, { useRef, useEffect } from 'react';
+import * as d3 from 'd3';
 
-/**
- * Fetch historical AQI dataset records for D3.js charts
- */
-export const fetchHistoricalAQI = async (state = '') => {
-    try {
-        const url = state ? `${API_BASE_URL}/aqi/historical?state=${encodeURIComponent(state)}` : `${API_BASE_URL}/aqi/historical`;
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`Server error: ${response.statusText}`);
-        }
-        const result = await response.json();
-        return result.data;
-    } catch (error) {
-        console.error('Failed to fetch historical AQI:', error);
-        throw error;
-    }
-};
+// ==============================================================================
+// CHART 1: Pure D3 Multi-Series Timeline with Brush & Zoom and EPA Bands
+// ==============================================================================
 
-/**
- * Submit user health & exposure data to FastAPI for AI model prediction
- */
-export const submitPredictionRequest = async (formData) => {
-    try {
-        const response = await fetch(`${API_BASE_URL}/predict`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(formData),
+export function D3HistoricalTimeline({ data = [], height = 340 }) {
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+
+    useEffect(() => {
+        if (!data || data.length === 0 || !svgRef.current) return;
+
+        const container = containerRef.current;
+        const width = container.clientWidth || 700;
+        const margin = { top: 20, right: 25, bottom: 85, left: 45 };
+        const margin2 = { top: height - 60, right: 25, bottom: 25, left: 45 };
+        const innerWidth = width - margin.left - margin.right;
+        const innerHeight = height - margin.top - margin.bottom;
+        const height2 = height - margin2.top - margin2.bottom;
+
+        // Parse dates
+        const parsedData = data.map(d => ({
+            ...d,
+            parsedDate: d.parsedDate || new Date(d.date)
+        })).sort((a, b) => a.parsedDate - b.parsedDate);
+
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        svg.attr('viewBox', `0 0 ${width} ${height}`)
+           .attr('width', '100%')
+           .attr('height', height);
+
+        // Tooltip selection
+        const tooltip = d3.select(tooltipRef.current);
+
+        // Clip path for main chart zoom
+        svg.append('defs').append('clipPath')
+            .attr('id', 'clip-timeline')
+            .append('rect')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight);
+
+        // Scales
+        const x = d3.scaleTime()
+            .domain(d3.extent(parsedData, d => d.parsedDate))
+            .range([0, innerWidth]);
+
+        const y = d3.scaleLinear()
+            .domain([0, Math.max(160, d3.max(parsedData, d => d.daily_aqi) * 1.15)])
+            .range([innerHeight, 0])
+            .nice();
+
+        const x2 = d3.scaleTime()
+            .domain(x.domain())
+            .range([0, innerWidth]);
+
+        const y2 = d3.scaleLinear()
+            .domain(y.domain())
+            .range([height2, 0]);
+
+        // Main focus group
+        const focus = svg.append('g')
+            .attr('transform', `translate(${margin.left},${margin.top})`);
+
+        // Context overview group (mini brush chart)
+        const context = svg.append('g')
+            .attr('transform', `translate(${margin2.left},${margin2.top})`);
+
+        // EPA Threshold Background Zones in main chart
+        const epaBands = [
+            { y0: 0, y1: 50, color: '#22c55e', opacity: 0.08, label: 'Good' },
+            { y0: 50, y1: 100, color: '#eab308', opacity: 0.08, label: 'Moderate' },
+            { y0: 100, y1: 150, color: '#f97316', opacity: 0.09, label: 'Unhealthy for Sensitive' },
+            { y0: 150, y1: 300, color: '#ef4444', opacity: 0.10, label: 'Unhealthy' }
+        ];
+
+        epaBands.forEach(band => {
+            const yBottom = Math.max(0, y(band.y0));
+            const yTop = Math.max(0, y(Math.min(band.y1, y.domain()[1])));
+            if (yBottom > yTop) {
+                focus.append('rect')
+                    .attr('x', 0)
+                    .attr('width', innerWidth)
+                    .attr('y', yTop)
+                    .attr('height', yBottom - yTop)
+                    .attr('fill', band.color)
+                    .attr('opacity', band.opacity);
+            }
         });
 
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.detail || 'Prediction request failed.');
+        // Grid lines
+        focus.append('g')
+            .attr('class', 'grid')
+            .attr('opacity', 0.15)
+            .call(d3.axisLeft(y).tickSize(-innerWidth).tickFormat(''));
+
+        // Area generator
+        const area = d3.area()
+            .x(d => x(d.parsedDate))
+            .y0(innerHeight)
+            .y1(d => y(d.daily_aqi))
+            .curve(d3.curveMonotoneX);
+
+        // Line generator
+        const line = d3.line()
+            .x(d => x(d.parsedDate))
+            .y(d => y(d.daily_aqi))
+            .curve(d3.curveMonotoneX);
+
+        // Mini line generator
+        const line2 = d3.line()
+            .x(d => x2(d.parsedDate))
+            .y(d => y2(d.daily_aqi))
+            .curve(d3.curveMonotoneX);
+
+        // Add area with gradient
+        const gradientId = 'timeline-aqi-grad';
+        const grad = svg.append('defs').append('linearGradient')
+            .attr('id', gradientId)
+            .attr('x1', '0%').attr('y1', '0%')
+            .attr('x2', '0%').attr('y2', '100%');
+        grad.append('stop').attr('offset', '0%').attr('stop-color', '#294A70').attr('stop-opacity', 0.35);
+        grad.append('stop').attr('offset', '100%').attr('stop-color', '#294A70').attr('stop-opacity', 0.02);
+
+        const focusArea = focus.append('path')
+            .datum(parsedData)
+            .attr('clip-path', 'url(#clip-timeline)')
+            .attr('fill', `url(#${gradientId})`)
+            .attr('d', area);
+
+        const focusLine = focus.append('path')
+            .datum(parsedData)
+            .attr('clip-path', 'url(#clip-timeline)')
+            .attr('fill', 'none')
+            .attr('stroke', '#294A70')
+            .attr('stroke-width', 2)
+            .attr('d', line);
+
+        // Axes
+        const xAxis = d3.axisBottom(x).ticks(6);
+        const yAxis = d3.axisLeft(y).ticks(5);
+        const xAxis2 = d3.axisBottom(x2).ticks(6);
+
+        const gX = focus.append('g')
+            .attr('transform', `translate(0,${innerHeight})`)
+            .call(xAxis)
+            .attr('font-size', '11px');
+
+        focus.append('g')
+            .call(yAxis)
+            .attr('font-size', '11px');
+
+        // Y-axis label
+        focus.append('text')
+            .attr('transform', 'rotate(-90)')
+            .attr('y', -32)
+            .attr('x', -innerHeight / 2)
+            .attr('text-anchor', 'middle')
+            .attr('font-size', '10px')
+            .attr('fill', '#4b5563')
+            .text('Daily AQI');
+
+        // Mini Context Chart
+        context.append('path')
+            .datum(parsedData)
+            .attr('fill', 'none')
+            .attr('stroke', '#94a3b8')
+            .attr('stroke-width', 1)
+            .attr('d', line2);
+
+        context.append('g')
+            .attr('transform', `translate(0,${height2})`)
+            .call(xAxis2)
+            .attr('font-size', '9px');
+
+        context.append('text')
+            .attr('x', 0)
+            .attr('y', -5)
+            .attr('font-size', '9px')
+            .attr('fill', '#64748b')
+            .text('Drag window below to zoom & filter dates:');
+
+        // Brush Definition
+        const brush = d3.brushX()
+            .extent([[0, 0], [innerWidth, height2]])
+            .on('brush end', brushed);
+
+        const brushGroup = context.append('g')
+            .attr('class', 'brush')
+            .call(brush);
+
+        // Default initial brush window covering the most recent ~40% of observations
+        const initialWindowStart = innerWidth * 0.45;
+        brushGroup.call(brush.move, [initialWindowStart, innerWidth]);
+
+        function brushed(event) {
+            const selection = event.selection || x2.range();
+            x.domain(selection.map(x2.invert, x2));
+            focusLine.attr('d', line);
+            focusArea.attr('d', area);
+            gX.call(xAxis);
         }
 
-        return await response.json();
-    } catch (error) {
-        console.error('Failed to request prediction:', error);
-        throw error;
-    }
-};
+        // Interactive hover crosshair & tooltip
+        const bisectDate = d3.bisector(d => d.parsedDate).left;
+
+        const crosshair = focus.append('line')
+            .attr('stroke', '#F4A022')
+            .attr('stroke-width', 1.5)
+            .attr('stroke-dasharray', '3 3')
+            .attr('y1', 0)
+            .attr('y2', innerHeight)
+            .style('opacity', 0);
+
+        const hoverDot = focus.append('circle')
+            .attr('r', 5)
+            .attr('fill', '#F4A022')
+            .attr('stroke', '#ffffff')
+            .attr('stroke-width', 2)
+            .style('opacity', 0);
+
+        // Invisible overlay for pointer events
+        focus.append('rect')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight)
+            .attr('fill', 'none')
+            .attr('pointer-events', 'all')
+            .on('mousemove', function (event) {
+                const [mouseX] = d3.pointer(event);
+                const x0 = x.invert(mouseX);
+                const i = bisectDate(parsedData, x0, 1);
+                const d0 = parsedData[i - 1];
+                const d1 = parsedData[i];
+                if (!d0) return;
+                const d = !d1 ? d0 : (x0 - d0.parsedDate > d1.parsedDate - x0 ? d1 : d0);
+
+                const posX = x(d.parsedDate);
+                const posY = y(d.daily_aqi);
+
+                crosshair.attr('x1', posX).attr('x2', posX).style('opacity', 1);
+                hoverDot.attr('cx', posX).attr('cy', posY).style('opacity', 1);
+
+                tooltip
+                    .style('opacity', 1)
+                    .html(`
+                        <div class="font-bold text-gray-900 border-b pb-1 mb-1 text-xs">
+                            ${d.parsedDate.toISOString().slice(0, 10)} (${d.state})
+                        </div>
+                        <div class="flex items-center justify-between gap-4 text-xs">
+                            <span class="text-gray-600">Daily AQI:</span>
+                            <span class="font-bold text-brand-header">${d.daily_aqi} (${d.aqi_category})</span>
+                        </div>
+                        <div class="text-[11px] text-gray-500 mt-1 flex justify-between">
+                            <span>PM2.5: ${d.pm25} µg/m³</span>
+                            <span>O3: ${d.o3} ppb</span>
+                        </div>
+                    `)
+                    .style('left', `${event.pageX + 15}px`)
+                    .style('top', `${event.pageY - 40}px`);
+            })
+            .on('mouseleave', () => {
+                crosshair.style('opacity', 0);
+                hoverDot.style('opacity', 0);
+                tooltip.style('opacity', 0);
+            });
+
+    }, [data, height]);
+
+    return (
+        <div ref={containerRef} className="relative w-full overflow-hidden">
+            <svg ref={svgRef} className="w-full block" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity duration-150"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
+
+
+// ==============================================================================
+// CHART 2: Pure D3 Grouped Bar Chart (Criteria Pollutants Across Months)
+// ==============================================================================
+
+export function D3MonthlyBarChart({ data = [], height = 280 }) {
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+
+    useEffect(() => {
+        if (!data || data.length === 0 || !svgRef.current) return;
+
+        const container = containerRef.current;
+        const width = container.clientWidth || 650;
+        const margin = { top: 25, right: 20, bottom: 40, left: 45 };
+        const innerWidth = width - margin.left - margin.right;
+        const innerHeight = height - margin.top - margin.bottom;
+
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        svg.attr('viewBox', `0 0 ${width} ${height}`)
+           .attr('width', '100%')
+           .attr('height', height);
+
+        const tooltip = d3.select(tooltipRef.current);
+
+        const subgroups = ['avg_pm25', 'avg_o3', 'avg_no2'];
+        const subgroupLabels = { avg_pm25: 'PM2.5 (µg/m³)', avg_o3: 'Ozone (ppb)', avg_no2: 'NO2 (ppb)' };
+        const color = d3.scaleOrdinal()
+            .domain(subgroups)
+            .range(['#294A70', '#F4A022', '#10B981']);
+
+        const x0 = d3.scaleBand()
+            .domain(data.map(d => d.month_name))
+            .range([0, innerWidth])
+            .paddingInner(0.2);
+
+        const x1 = d3.scaleBand()
+            .domain(subgroups)
+            .range([0, x0.bandwidth()])
+            .padding(0.08);
+
+        const maxY = d3.max(data, d => Math.max(d.avg_pm25 || 0, d.avg_o3 || 0, d.avg_no2 || 0)) * 1.2 || 50;
+        const y = d3.scaleLinear()
+            .domain([0, maxY])
+            .range([innerHeight, 0])
+            .nice();
+
+        const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+        // Y grid lines
+        g.append('g')
+            .attr('opacity', 0.1)
+            .call(d3.axisLeft(y).tickSize(-innerWidth).tickFormat(''));
+
+        // X axis
+        g.append('g')
+            .attr('transform', `translate(0,${innerHeight})`)
+            .call(d3.axisBottom(x0))
+            .attr('font-size', '11px');
+
+        // Y axis
+        g.append('g')
+            .call(d3.axisLeft(y).ticks(5))
+            .attr('font-size', '11px');
+
+        // Grouped bars
+        const monthGroup = g.selectAll('g.month')
+            .data(data)
+            .enter()
+            .append('g')
+            .attr('class', 'month')
+            .attr('transform', d => `translate(${x0(d.month_name)},0)`);
+
+        monthGroup.selectAll('rect')
+            .data(d => subgroups.map(key => ({ key, value: d[key] || 0, month: d.month_name, avg_aqi: d.avg_aqi })))
+            .enter()
+            .append('rect')
+            .attr('x', d => x1(d.key))
+            .attr('y', innerHeight)
+            .attr('width', x1.bandwidth())
+            .attr('height', 0)
+            .attr('fill', d => color(d.key))
+            .attr('rx', 2)
+            .on('mouseenter', function (event, d) {
+                d3.select(this).attr('opacity', 0.8);
+                tooltip
+                    .style('opacity', 1)
+                    .html(`
+                        <div class="font-bold text-xs text-gray-900">${d.month} — ${subgroupLabels[d.key]}</div>
+                        <div class="text-xs text-gray-700 mt-1">Concentration: <span class="font-semibold">${d.value}</span></div>
+                        <div class="text-[11px] text-gray-500">Overall Month AQI: ${d.avg_aqi}</div>
+                    `)
+                    .style('left', `${event.pageX + 10}px`)
+                    .style('top', `${event.pageY - 35}px`);
+            })
+            .on('mouseleave', function () {
+                d3.select(this).attr('opacity', 1);
+                tooltip.style('opacity', 0);
+            })
+            .transition()
+            .duration(600)
+            .delay((_, i) => i * 30)
+            .attr('y', d => y(d.value))
+            .attr('height', d => Math.max(0, innerHeight - y(d.value)));
+
+        // Legend at top right
+        const legend = svg.append('g')
+            .attr('transform', `translate(${width - 240}, 5)`);
+
+        subgroups.forEach((key, idx) => {
+            const lg = legend.append('g').attr('transform', `translate(${idx * 78}, 0)`);
+            lg.append('rect').attr('width', 9).attr('height', 9).attr('fill', color(key)).attr('rx', 1);
+            lg.append('text').attr('x', 13).attr('y', 8).attr('font-size', '9px').attr('fill', '#4b5563').text(key.replace('avg_', '').toUpperCase());
+        });
+
+    }, [data, height]);
+
+    return (
+        <div ref={containerRef} className="relative w-full overflow-hidden">
+            <svg ref={svgRef} className="w-full block" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
+
+
+// ==============================================================================
+// CHART 3: Pure D3 Multi-Modal Risk Matrix (CDC Survey Scatter Plot)
+// ==============================================================================
+
+export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 }) {
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+
+    useEffect(() => {
+        if (!data || data.length === 0 || !svgRef.current) return;
+
+        const container = containerRef.current;
+        const width = container.clientWidth || 650;
+        const margin = { top: 25, right: 30, bottom: 45, left: 50 };
+        const innerWidth = width - margin.left - margin.right;
+        const innerHeight = height - margin.top - margin.bottom;
+
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        svg.attr('viewBox', `0 0 ${width} ${height}`)
+           .attr('width', '100%')
+           .attr('height', height);
+
+        const tooltip = d3.select(tooltipRef.current);
+
+        // Scales
+        const x = d3.scaleLinear().domain([0, 1.0]).range([0, innerWidth]);
+        const y = d3.scaleLinear().domain([0, 220]).range([innerHeight, 0]).nice();
+
+        const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+        // Exposure Zone Background Quadrants
+        const xSplit = x(0.35);
+        const ySplit = y(100);
+
+        // Quadrant 0: Green (Low Vulnerability, Low AQI)
+        g.append('rect').attr('x', 0).attr('y', ySplit).attr('width', xSplit).attr('height', innerHeight - ySplit).attr('fill', '#22c55e').attr('opacity', 0.07);
+        // Quadrant 1: Yellow (Low Vulnerability, High AQI)
+        g.append('rect').attr('x', 0).attr('y', 0).attr('width', xSplit).attr('height', ySplit).attr('fill', '#eab308').attr('opacity', 0.07);
+        // Quadrant 2: Orange (High Vulnerability, Low AQI)
+        g.append('rect').attr('x', xSplit).attr('y', ySplit).attr('width', innerWidth - xSplit).attr('height', innerHeight - ySplit).attr('fill', '#f97316').attr('opacity', 0.08);
+        // Quadrant 3: Red (High Vulnerability, High AQI)
+        g.append('rect').attr('x', xSplit).attr('y', 0).attr('width', innerWidth - xSplit).attr('height', ySplit).attr('fill', '#ef4444').attr('opacity', 0.10);
+
+        // Quadrant dividing cross-lines
+        g.append('line').attr('x1', xSplit).attr('x2', xSplit).attr('y1', 0).attr('y2', innerHeight).attr('stroke', '#cbd5e1').attr('stroke-dasharray', '4 4');
+        g.append('line').attr('x1', 0).attr('x2', innerWidth).attr('y1', ySplit).attr('y2', ySplit).attr('stroke', '#cbd5e1').attr('stroke-dasharray', '4 4');
+
+        // Quadrant labels
+        g.append('text').attr('x', 10).attr('y', innerHeight - 10).attr('font-size', '9px').attr('fill', '#15803d').attr('font-weight', 'bold').text('GREEN ZONE (Baseline)');
+        g.append('text').attr('x', 10).attr('y', 15).attr('font-size', '9px').attr('fill', '#b45309').attr('font-weight', 'bold').text('YELLOW ZONE (Env Warning)');
+        g.append('text').attr('x', innerWidth - 10).attr('y', innerHeight - 10).attr('text-anchor', 'end').attr('font-size', '9px').attr('fill', '#c2410c').attr('font-weight', 'bold').text('ORANGE ZONE (Personal Sensitivity)');
+        g.append('text').attr('x', innerWidth - 10).attr('y', 15).attr('text-anchor', 'end').attr('font-size', '9px').attr('fill', '#b91c1c').attr('font-weight', 'bold').text('RED ZONE (Severe Danger)');
+
+        // Axes
+        g.append('g').attr('transform', `translate(0,${innerHeight})`).call(d3.axisBottom(x).ticks(5)).attr('font-size', '10px');
+        g.append('g').call(d3.axisLeft(y).ticks(5)).attr('font-size', '10px');
+
+        // Axis labels
+        g.append('text').attr('x', innerWidth / 2).attr('y', innerHeight + 35).attr('text-anchor', 'middle').attr('font-size', '11px').attr('fill', '#374151').text('Calibrated Clinical Vulnerability (p_hat)');
+        g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerHeight / 2).attr('y', -35).attr('text-anchor', 'middle').attr('font-size', '11px').attr('fill', '#374151').text('Predicted Daily AQI Exposure');
+
+        // Color mapper for clusters
+        const zoneColors = ['#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
+
+        // Scatter dots
+        g.selectAll('circle.population')
+            .data(data)
+            .enter()
+            .append('circle')
+            .attr('class', 'population')
+            .attr('cx', d => x(d.p_hat))
+            .attr('cy', d => y(d.simulated_aqi))
+            .attr('r', 3.5)
+            .attr('fill', d => zoneColors[d.zone_id % 4])
+            .attr('opacity', 0.65)
+            .on('mouseenter', function (event, d) {
+                d3.select(this).attr('r', 6).attr('opacity', 1);
+                tooltip
+                    .style('opacity', 1)
+                    .html(`
+                        <div class="font-bold text-xs text-gray-900">${d.zone_name}</div>
+                        <div class="text-xs text-gray-600">Age: ${d.age} · Asthma: ${d.has_asthma ? 'Yes' : 'No'} · Smoker: ${d.is_smoker ? 'Yes' : 'No'}</div>
+                        <div class="text-xs font-mono mt-1 text-brand-header">p_hat: ${d.p_hat} | AQI: ${d.simulated_aqi}</div>
+                    `)
+                    .style('left', `${event.pageX + 10}px`)
+                    .style('top', `${event.pageY - 35}px`);
+            })
+            .on('mouseleave', function () {
+                d3.select(this).attr('r', 3.5).attr('opacity', 0.65);
+                tooltip.style('opacity', 0);
+            });
+
+        // Current Active User Pulsing Marker
+        if (userPoint && userPoint.p_hat !== undefined && userPoint.aqi !== undefined) {
+            const userX = x(userPoint.p_hat);
+            const userY = y(userPoint.aqi);
+
+            // Pulsing ripple ring
+            const pulse = g.append('circle')
+                .attr('cx', userX)
+                .attr('cy', userY)
+                .attr('r', 8)
+                .attr('fill', 'none')
+                .attr('stroke', '#dc2626')
+                .attr('stroke-width', 2);
+
+            function repeatPulse() {
+                pulse
+                    .attr('r', 8)
+                    .attr('opacity', 1)
+                    .transition()
+                    .duration(1500)
+                    .attr('r', 22)
+                    .attr('opacity', 0)
+                    .on('end', repeatPulse);
+            }
+            repeatPulse();
+
+            // Center marker
+            g.append('circle')
+                .attr('cx', userX)
+                .attr('cy', userY)
+                .attr('r', 7)
+                .attr('fill', '#dc2626')
+                .attr('stroke', '#ffffff')
+                .attr('stroke-width', 2.5);
+
+            // Floating badge label
+            const labelGroup = g.append('g').attr('transform', `translate(${userX},${userY - 14})`);
+            labelGroup.append('rect')
+                .attr('x', -45)
+                .attr('y', -16)
+                .attr('width', 90)
+                .attr('height', 16)
+                .attr('fill', '#1e293b')
+                .attr('rx', 3);
+            labelGroup.append('text')
+                .attr('text-anchor', 'middle')
+                .attr('y', -4)
+                .attr('fill', '#ffffff')
+                .attr('font-size', '9px')
+                .attr('font-weight', 'bold')
+                .text('★ YOUR POSITION');
+        }
+
+    }, [data, userPoint, height]);
+
+    return (
+        <div ref={containerRef} className="relative w-full overflow-hidden">
+            <svg ref={svgRef} className="w-full block" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
+
+
+// ==============================================================================
+// CHART 4: Pure D3 Dual Radial Gauge & WHO AQHI Donut Chart
+// ==============================================================================
+
+export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 300, size = 260 }) {
+    const svgRef = useRef(null);
+
+    useEffect(() => {
+        if (!svgRef.current) return;
+
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        svg.attr('viewBox', `0 0 ${size} ${size * 0.75}`)
+           .attr('width', '100%')
+           .attr('height', size * 0.75);
+
+        const cx = size / 2;
+        const cy = size * 0.65;
+        const radius = size * 0.42;
+
+        const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
+
+        // Background semi-circle track
+        const arcBg = d3.arc()
+            .innerRadius(radius - 18)
+            .outerRadius(radius)
+            .startAngle(-Math.PI / 2)
+            .endAngle(Math.PI / 2)
+            .cornerRadius(4);
+
+        g.append('path')
+            .attr('d', arcBg)
+            .attr('fill', '#e2e8f0');
+
+        // Dynamic colored fill arc
+        const safeAqi = Math.max(0, Math.min(maxAQI, aqi));
+        const angleScale = d3.scaleLinear()
+            .domain([0, maxAQI])
+            .range([-Math.PI / 2, Math.PI / 2]);
+
+        const targetAngle = angleScale(safeAqi);
+
+        // Determine gauge color according to EPA levels
+        let gaugeColor = '#22c55e';
+        if (safeAqi > 150) gaugeColor = '#ef4444';
+        else if (safeAqi > 100) gaugeColor = '#f97316';
+        else if (safeAqi > 50) gaugeColor = '#eab308';
+
+        const arcFill = d3.arc()
+            .innerRadius(radius - 18)
+            .outerRadius(radius)
+            .startAngle(-Math.PI / 2)
+            .cornerRadius(4);
+
+        const foreground = g.append('path')
+            .datum({ endAngle: -Math.PI / 2 })
+            .attr('fill', gaugeColor)
+            .attr('d', arcFill);
+
+        foreground.transition()
+            .duration(900)
+            .attrTween('d', function (d) {
+                const interpolate = d3.interpolate(d.endAngle, targetAngle);
+                return function (t) {
+                    d.endAngle = interpolate(t);
+                    return arcFill(d);
+                };
+            });
+
+        // Center AQI Value
+        g.append('text')
+            .attr('text-anchor', 'middle')
+            .attr('y', -16)
+            .attr('font-size', '34px')
+            .attr('font-weight', 'bold')
+            .attr('fill', '#1e293b')
+            .text(Math.round(safeAqi));
+
+        g.append('text')
+            .attr('text-anchor', 'middle')
+            .attr('y', 4)
+            .attr('font-size', '11px')
+            .attr('font-weight', '600')
+            .attr('fill', '#64748b')
+            .text('COMPOSITE AQI');
+
+        // WHO AQHI Badge Indicator
+        const whoBadge = g.append('g').attr('transform', 'translate(0, 24)');
+        whoBadge.append('rect')
+            .attr('x', -60)
+            .attr('y', -10)
+            .attr('width', 120)
+            .attr('height', 18)
+            .attr('fill', '#f1f5f9')
+            .attr('stroke', '#cbd5e1')
+            .attr('rx', 9);
+
+        whoBadge.append('text')
+            .attr('text-anchor', 'middle')
+            .attr('y', 3)
+            .attr('font-size', '10px')
+            .attr('font-weight', 'bold')
+            .attr('fill', '#334155')
+            .text(`WHO AQHI: ${whoScore} / 10`);
+
+    }, [aqi, whoScore, maxAQI, size]);
+
+    return (
+        <div className="flex flex-col items-center justify-center">
+            <svg ref={svgRef} className="block" />
+        </div>
+    );
+}
+
+
+// ==============================================================================
+// CHART 5: Pure D3 Hourly Diurnal Line Chart (Page 1 & Page 3 wireframe slots)
+// ==============================================================================
+
+export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }) {
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+
+    useEffect(() => {
+        if (!data || data.length === 0 || !svgRef.current) return;
+
+        const container = containerRef.current;
+        const width = container.clientWidth || 600;
+        const margin = { top: 12, right: 20, bottom: 25, left: 35 };
+        const innerWidth = width - margin.left - margin.right;
+        const innerHeight = height - margin.top - margin.bottom;
+
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        svg.attr('viewBox', `0 0 ${width} ${height}`)
+           .attr('width', '100%')
+           .attr('height', height);
+
+        const tooltip = d3.select(tooltipRef.current);
+
+        const x = d3.scalePoint()
+            .domain(data.map(d => d.time))
+            .range([0, innerWidth])
+            .padding(0.2);
+
+        const y = d3.scaleLinear()
+            .domain(domain)
+            .range([innerHeight, 0])
+            .nice();
+
+        const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+        // Grid lines
+        g.append('g')
+            .attr('opacity', 0.12)
+            .call(d3.axisLeft(y).tickSize(-innerWidth).tickFormat(''));
+
+        // Reference line at y=50 (Moderate)
+        if (y(50) >= 0 && y(50) <= innerHeight) {
+            g.append('line')
+                .attr('x1', 0).attr('x2', innerWidth)
+                .attr('y1', y(50)).attr('y2', y(50))
+                .attr('stroke', '#eab308')
+                .attr('stroke-dasharray', '4 3')
+                .attr('stroke-width', 1.5);
+            g.append('text')
+                .attr('x', innerWidth - 4).attr('y', y(50) - 3)
+                .attr('text-anchor', 'end')
+                .attr('font-size', '9px')
+                .attr('fill', '#92400e')
+                .text('50 — Moderate');
+        }
+
+        // Reference line at y=100 (Unhealthy)
+        if (y(100) >= 0 && y(100) <= innerHeight) {
+            g.append('line')
+                .attr('x1', 0).attr('x2', innerWidth)
+                .attr('y1', y(100)).attr('y2', y(100))
+                .attr('stroke', '#f97316')
+                .attr('stroke-dasharray', '4 3')
+                .attr('stroke-width', 1.5);
+            g.append('text')
+                .attr('x', innerWidth - 4).attr('y', y(100) - 3)
+                .attr('text-anchor', 'end')
+                .attr('font-size', '9px')
+                .attr('fill', '#c2410c')
+                .text('100 — Unhealthy');
+        }
+
+        // Line generator
+        const line = d3.line()
+            .x(d => x(d.time))
+            .y(d => y(d.api))
+            .curve(d3.curveMonotoneX);
+
+        g.append('path')
+            .datum(data)
+            .attr('fill', 'none')
+            .attr('stroke', '#294A70')
+            .attr('stroke-width', 2)
+            .attr('d', line);
+
+        // Axes
+        const tickFilter = (_, i) => i % 3 === 0;
+        const tickValues = data.map(d => d.time).filter(tickFilter);
+
+        g.append('g')
+            .attr('transform', `translate(0,${innerHeight})`)
+            .call(d3.axisBottom(x).tickValues(tickValues))
+            .attr('font-size', '10px')
+            .attr('color', '#6b7280');
+
+        g.append('g')
+            .call(d3.axisLeft(y).ticks(5))
+            .attr('font-size', '10px')
+            .attr('color', '#6b7280');
+
+        // Interactive hover dot & overlay
+        const hoverDot = g.append('circle')
+            .attr('r', 5)
+            .attr('fill', '#F4A022')
+            .attr('stroke', '#ffffff')
+            .attr('stroke-width', 2)
+            .style('opacity', 0);
+
+        const overlay = g.append('rect')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight)
+            .attr('fill', 'none')
+            .attr('pointer-events', 'all');
+
+        overlay.on('mousemove', function (event) {
+            const [mouseX] = d3.pointer(event);
+            const times = data.map(d => d.time);
+            let closestIdx = 0;
+            let minDiff = Infinity;
+            times.forEach((t, i) => {
+                const diff = Math.abs(x(t) - mouseX);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    closestIdx = i;
+                }
+            });
+            const d = data[closestIdx];
+            if (!d) return;
+
+            const posX = x(d.time);
+            const posY = y(d.api);
+
+            hoverDot.attr('cx', posX).attr('cy', posY).style('opacity', 1);
+
+            tooltip
+                .style('opacity', 1)
+                .html(`
+                    <div class="font-mono text-brand-header text-[11px] mb-0.5">${d.time}</div>
+                    <div class="font-semibold text-brand-header text-xs">API: ${d.api}</div>
+                `)
+                .style('left', `${event.pageX + 12}px`)
+                .style('top', `${event.pageY - 30}px`);
+        }).on('mouseleave', () => {
+            hoverDot.style('opacity', 0);
+            tooltip.style('opacity', 0);
+        });
+
+    }, [data, height, domain]);
+
+    return (
+        <div ref={containerRef} className="relative w-full overflow-hidden">
+            <svg ref={svgRef} className="w-full block" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 rounded bg-white px-3 py-1.5 text-xs shadow-md border border-brand-header/30 transition-opacity"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
