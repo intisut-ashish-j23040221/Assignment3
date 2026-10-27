@@ -2,6 +2,18 @@
 import React, { useRef, useEffect } from 'react';
 import * as d3 from 'd3';
 
+function positionTooltip(tooltip, container, pointerX, pointerY, offsetY = 28) {
+    const node = tooltip.node();
+    const maxLeft = Math.max(0, container.clientWidth - (node?.offsetWidth || 0));
+    const maxTop = Math.max(0, container.clientHeight - (node?.offsetHeight || 0));
+    const left = Math.max(0, Math.min(pointerX + 12, maxLeft));
+    const top = Math.max(0, Math.min(pointerY - offsetY, maxTop));
+
+    tooltip
+        .style('left', `${left}px`)
+        .style('top', `${top}px`);
+}
+
 // ==============================================================================
 // CHART 1: Pure D3 Multi-Series Timeline with Brush & Zoom and EPA Bands
 // ==============================================================================
@@ -237,6 +249,7 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
             .attr('pointer-events', 'all')
             .on('mousemove', function (event) {
                 const [mouseX] = d3.pointer(event);
+                const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
                 const x0 = x.invert(mouseX);
                 const i = bisectDate(parsedData, x0, 1);
                 const d0 = parsedData[i - 1];
@@ -264,9 +277,8 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
                             <span>PM2.5: ${d.pm25} µg/m³</span>
                             <span>O3: ${d.o3} ppb</span>
                         </div>
-                    `)
-                    .style('left', `${event.pageX + 15}px`)
-                    .style('top', `${event.pageY - 40}px`);
+                    `);
+                positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 40);
             })
             .on('mouseleave', () => {
                 crosshair.style('opacity', 0);
@@ -277,11 +289,11 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
     }, [data, height]);
 
     return (
-        <div ref={containerRef} className="relative w-full overflow-hidden">
+        <div ref={containerRef} className="relative w-full">
             <svg ref={svgRef} className="w-full block" />
             <div
                 ref={tooltipRef}
-                className="pointer-events-none absolute z-50 rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity duration-150"
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity duration-150"
                 style={{ opacity: 0 }}
             />
         </div>
@@ -378,17 +390,17 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
             .attr('height', 0)
             .attr('fill', d => color(d.key))
             .attr('rx', 2)
-            .on('mouseenter', function (event, d) {
+            .on('mousemove', function (event, d) {
                 d3.select(this).attr('opacity', 0.8);
+                const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
                 tooltip
                     .style('opacity', 1)
                     .html(`
                         <div class="font-bold text-xs text-gray-900">${d.month} — ${subgroupLabels[d.key]}</div>
                         <div class="text-xs text-gray-700 mt-1">Concentration: <span class="font-semibold">${d.value}</span></div>
                         <div class="text-[11px] text-gray-500">Overall Month AQI: ${d.avg_aqi}</div>
-                    `)
-                    .style('left', `${event.pageX + 10}px`)
-                    .style('top', `${event.pageY - 35}px`);
+                    `);
+                positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 35);
             })
             .on('mouseleave', function () {
                 d3.select(this).attr('opacity', 1);
@@ -413,11 +425,11 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
     }, [data, height]);
 
     return (
-        <div ref={containerRef} className="relative w-full overflow-hidden">
+        <div ref={containerRef} className="relative w-full">
             <svg ref={svgRef} className="w-full block" />
             <div
                 ref={tooltipRef}
-                className="pointer-events-none absolute z-50 rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity"
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity"
                 style={{ opacity: 0 }}
             />
         </div>
@@ -507,17 +519,17 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
             .attr('r', 3.5)
             .attr('fill', d => zoneColors[d.zone_id % 4])
             .attr('opacity', 0.65)
-            .on('mouseenter', function (event, d) {
+            .on('mousemove', function (event, d) {
                 d3.select(this).attr('r', 6).attr('opacity', 1);
+                const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
                 tooltip
                     .style('opacity', 1)
                     .html(`
                         <div class="font-bold text-xs text-gray-900">${d.zone_name}</div>
                         <div class="text-xs text-gray-600">Age: ${d.age} · Asthma: ${d.has_asthma ? 'Yes' : 'No'} · Smoker: ${d.is_smoker ? 'Yes' : 'No'}</div>
                         <div class="text-xs font-mono mt-1 text-brand-header">p_hat: ${d.p_hat} | AQI: ${d.simulated_aqi}</div>
-                    `)
-                    .style('left', `${event.pageX + 10}px`)
-                    .style('top', `${event.pageY - 35}px`);
+                    `);
+                positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 35);
             })
             .on('mouseleave', function () {
                 d3.select(this).attr('r', 3.5).attr('opacity', 0.65);
@@ -580,11 +592,11 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
     }, [data, userPoint, height]);
 
     return (
-        <div ref={containerRef} className="relative w-full overflow-hidden">
+        <div ref={containerRef} className="relative w-full">
             <svg ref={svgRef} className="w-full block" />
             <div
                 ref={tooltipRef}
-                className="pointer-events-none absolute z-50 rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity"
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded bg-white p-2.5 text-xs shadow-lg border border-gray-200 transition-opacity"
                 style={{ opacity: 0 }}
             />
         </div>
@@ -833,6 +845,7 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }
 
         overlay.on('mousemove', function (event) {
             const [mouseX] = d3.pointer(event);
+            const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
             const times = data.map(d => d.time);
             let closestIdx = 0;
             let minDiff = Infinity;
@@ -856,9 +869,8 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }
                 .html(`
                     <div class="font-mono text-brand-header text-[11px] mb-0.5">${d.time}</div>
                     <div class="font-semibold text-brand-header text-xs">AQI: ${d.aqi}</div>
-                `)
-                .style('left', `${event.pageX + 12}px`)
-                .style('top', `${event.pageY - 30}px`);
+                `);
+            positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 30);
         }).on('mouseleave', () => {
             hoverDot.style('opacity', 0);
             tooltip.style('opacity', 0);
@@ -867,11 +879,11 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }
     }, [data, height, domain]);
 
     return (
-        <div ref={containerRef} className="relative w-full overflow-hidden">
+        <div ref={containerRef} className="relative w-full">
             <svg ref={svgRef} className="w-full block" />
             <div
                 ref={tooltipRef}
-                className="pointer-events-none absolute z-50 rounded bg-white px-3 py-1.5 text-xs shadow-md border border-brand-header/30 transition-opacity"
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded bg-white px-3 py-1.5 text-xs shadow-md border border-brand-header/30 transition-opacity"
                 style={{ opacity: 0 }}
             />
         </div>
