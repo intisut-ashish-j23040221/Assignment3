@@ -138,12 +138,15 @@ See [architecture and model flow](docs/architecture.md) for the feature order an
 ## Validation and privacy
 
 Requests reject extra fields, invalid dates, missing values and incorrect types. The advisory
-contract requires integer age 18–85 and eight explicit JSON booleans; missing answers never become
+contract requires integer age 18â€“85 and eight explicit JSON booleans; missing answers never become
 `false`. Responses reject nonfinite and out-of-range model values. No result is clipped to hide an error.
 
 Errors use `error.code`, `error.message`, `error.details` and `error.request_id`. The ID matches
 `X-Request-ID`. Submitted values, unknown field names and raw exception text are not returned or logged.
 Prediction/advisory responses and trailing-slash redirects use `Cache-Control: no-store`.
+Both POST routes accept at most **65,536 body bytes (64 KiB)**. Larger bodies return
+`413 request_too_large` before JSON parsing or inference, including chunked requests.
+This also applies before a trailing-slash redirect; normal small requests are unchanged.
 Profiles exist only while processing a request; there is no database or saved prediction history.
 
 CORS allows GET/POST with `Content-Type` from configured origins and exposes `X-Request-ID`.
@@ -166,9 +169,20 @@ Get-FileHash .\assets\models\daily_aqi_regressor.joblib -Algorithm SHA256
 
 The data hash is `d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24`.
 The model hash is `40efcfb95ec28a468086a5b5f694377c1e5d391aa4df8e6c9d20f65542cfa6ff`.
-The current guidance results are in [advisory verification](docs/advisory-verification.md).
+The latest critical review and fixes are in [final backend review](docs/final-backend-review.md).
+The preceding guidance results remain in [advisory verification](docs/advisory-verification.md).
 The earlier [backend audit](docs/phase5-verification.md) remains a dated historical record.
 Coverage measures executed application code; it does not prove model accuracy or complete UI integration.
+
+Run the reusable HTTP acceptance check (starts and stops its own real model-enabled Uvicorn server):
+
+```powershell
+.\.venv-model\Scripts\python.exe scripts/verify_http.py
+```
+
+It checks all routes, numerical anchors, guidance, CORS, privacy, oversized bodies, recovery and
+80 concurrent requests. It exits with an error if a check fails and writes successful evidence to
+`.cache/http-verification.json`. Synthetic profile examples stay out of the saved evidence.
 
 Optional local performance check (starts and stops its own Uvicorn processes):
 

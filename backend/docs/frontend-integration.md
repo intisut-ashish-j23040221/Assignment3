@@ -56,7 +56,9 @@ These references describe the inspected snapshot; no frontend changes are part o
 2. Use location IDs, ISO YYYY-MM-DD dates and lowercase daily/monthly/yearly values. Both history
    dates are required and inclusive. Always show sample_count for partial aggregated periods.
 3. Send POST bodies as JSON with Content-Type: application/json. Dates/location for AQI belong in
-   the body. Do not put health information in URLs, query strings or client error reports.
+   the body. Keep each JSON body within 65,536 bytes; 413 `request_too_large` means the request
+   must be made smaller, not retried unchanged. Do not put health information in URLs, query
+   strings or client error reports.
 4. Render reference_aqi as the historical comparison and estimated_aqi as the model estimate.
    data_kind=processed_historical and is_live=false remain meaningful labels. Do not label either
    quantity a verified tomorrow forecast or a live sensor measurement.
@@ -99,8 +101,9 @@ guidance. Keep profile collection disabled when capability metadata is false; Bo
 | Broken dataset | Dataset unavailable at startup | Dependent APIs 503 data_unavailable; liveness still 200 |
 | Allowed browser origin | GET/POST from configured Vite origin | Access-Control-Allow-Origin matches and X-Request-ID is readable |
 | Wrong browser origin | Unconfigured origin/preflight | Browser cannot read response; correct backend origin configuration |
+| Oversized body | More than 65,536 POST body bytes, including chunked transfer | 413 request_too_large; safe JSON, request ID, CORS and no-store; smaller valid requests still work |
 | Canonical URL | POST exact AQI/advisory path | No redirect; use exact documented path |
-| Trailing slash | POST .../aqi/ or .../advisories/ | 307 with no-store; prefer canonical URL |
+| Trailing slash | POST .../aqi/ or .../advisories/ | 307 with no-store for normal bodies; oversized bodies return 413; prefer canonical URL |
 
 AQI JSON body:
 ~~~json
@@ -139,3 +142,6 @@ Keep raw profiles and derived guidance out of persistence/telemetry. The same re
 
 Full UI acceptance remains with Boon Pin/Ashish after API wiring. Passing backend acceptance cases
 does not establish that the current prototype is connected or that guidance is clinically validated.
+
+The reusable `scripts/verify_http.py` checks the backend acceptance flow with genuine inference.
+See [final backend review](final-backend-review.md) for results and remaining deployment limits.

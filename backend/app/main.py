@@ -14,6 +14,7 @@ from app.api.routers.predictions import router as predictions_router
 from app.core.config import Settings
 from app.core.errors import register_exception_handlers
 from app.core.middleware import RequestContextMiddleware
+from app.core.request_limits import RequestBodyLimitMiddleware
 from app.inference.a2_aqi import A2AQIProvider
 from app.inference.contracts import ModelProvider
 from app.inference.lifecycle import close_provider, initialize_provider
@@ -85,6 +86,8 @@ def create_app(
     app.include_router(metadata_router)
     app.include_router(air_quality_router)
     app.include_router(predictions_router)
+    # Request context and CORS must also wrap early body-limit errors.
+    app.add_middleware(RequestBodyLimitMiddleware)
     app.add_middleware(RequestContextMiddleware)
     # Added last: CORS wraps error handling, including unexpected 500 responses.
     app.add_middleware(

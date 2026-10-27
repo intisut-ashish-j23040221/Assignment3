@@ -21,6 +21,7 @@ router = APIRouter(
     responses={
         400: {"model": ErrorResponse, "description": "Request body could not be decoded"},
         404: {"model": ErrorResponse, "description": "Unknown location or missing historical day"},
+        413: {"model": ErrorResponse, "description": "Request body exceeds 65536 bytes (64 KiB)"},
         415: {"model": ErrorResponse, "description": "application/json is required"},
         503: {"model": ErrorResponse, "description": "Data or model provider unavailable"},
     },

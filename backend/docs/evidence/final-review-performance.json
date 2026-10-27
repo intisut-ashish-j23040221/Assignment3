@@ -1,0 +1,91 @@
+{
+  "measurement": "Actual local HTTP with real A2 inference",
+  "python": "C:\\Users\\ASUS\\OneDrive\\Documents\\GitHub\\Assignment3\\backend\\.venv-model\\Scripts\\python.exe",
+  "host": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "machine": "AMD64",
+    "logical_cpus": 16
+  },
+  "method": {
+    "startup": "Fresh Python interpreter/Uvicorn factory to ready HTTP; OS caches not cleared; 1s probe timeout + 50ms retry delay",
+    "latency": "perf_counter; HTTP transfer and JSON parsing included; closed-loop workers; keepalive",
+    "advice": "AQI-only timing workload; downstream advisory guidance is verified separately"
+  },
+  "startup_runs": [
+    {
+      "graceful_shutdown": true,
+      "startup_ms": 5887.071699999979,
+      "private_test_text_in_logs": false
+    }
+  ],
+  "aqi_scenarios": [
+    {
+      "concurrency": 1,
+      "requests": 32,
+      "failures": 0,
+      "duration_seconds": 0.15550640000037674,
+      "requests_per_second": 205.77931197637187,
+      "response_bytes": 731,
+      "min_ms": 4.415800000060699,
+      "mean_ms": 4.7859374999887905,
+      "p50_ms": 4.645400000072186,
+      "p95_ms": 5.274070000086795,
+      "p99_ms": 6.205041999928655,
+      "max_ms": 6.602399999792397
+    },
+    {
+      "concurrency": 8,
+      "requests": 32,
+      "failures": 0,
+      "duration_seconds": 0.17933310000034908,
+      "requests_per_second": 178.43889387925438,
+      "response_bytes": 731,
+      "min_ms": 30.262600000241946,
+      "mean_ms": 43.31841874996201,
+      "p50_ms": 41.59264999998413,
+      "p95_ms": 56.01170499994623,
+      "p99_ms": 56.17639699988558,
+      "max_ms": 56.20469999985289
+    }
+  ],
+  "get_scenarios": [
+    {
+      "path": "/api/v1/metadata",
+      "requests": 20,
+      "failures": 0,
+      "response_bytes": 3497,
+      "min_ms": 2.4115000001074804,
+      "mean_ms": 2.7938700000277095,
+      "p50_ms": 2.583550000053947,
+      "p95_ms": 3.4072200000537136,
+      "p99_ms": 4.75880400016649,
+      "max_ms": 5.096700000194687
+    },
+    {
+      "path": "/api/v1/air-quality/california/history?start_date=2021-01-01&end_date=2023-12-31&granularity=daily",
+      "requests": 20,
+      "failures": 0,
+      "response_bytes": 127741,
+      "min_ms": 9.977700000035838,
+      "mean_ms": 10.962939999967602,
+      "p50_ms": 10.363749999896754,
+      "p95_ms": 12.430455000185253,
+      "p99_ms": 18.450491000339742,
+      "max_ms": 19.95550000037838
+    }
+  ],
+  "privacy_probe": {
+    "status": 422,
+    "private_text_in_error": false,
+    "no_store": true
+  },
+  "startup_summary": {
+    "min_ms": 5887.071699999979,
+    "mean_ms": 5887.071699999979,
+    "p50_ms": 5887.071699999979,
+    "p95_ms": 5887.071699999979,
+    "p99_ms": 5887.071699999979,
+    "max_ms": 5887.071699999979
+  },
+  "verified_aqi_requests": 64
+}

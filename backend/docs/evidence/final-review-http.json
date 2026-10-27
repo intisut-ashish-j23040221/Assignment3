@@ -1,0 +1,174 @@
+{
+  "checks": {
+    "live": {
+      "status": 200,
+      "elapsed_ms": 2.6480999999876076
+    },
+    "ready": {
+      "status": 200,
+      "elapsed_ms": 1.6302999997606094
+    },
+    "locations": {
+      "status": 200,
+      "elapsed_ms": 9.525399999802175
+    },
+    "latest": {
+      "status": 200,
+      "elapsed_ms": 2.5768000000425673
+    },
+    "metadata": {
+      "status": 200,
+      "elapsed_ms": 4.58969999999681
+    },
+    "history": {
+      "status": 200,
+      "elapsed_ms": 4.201299999749608
+    },
+    "docs": {
+      "status": 200,
+      "elapsed_ms": 0.9543999999550579
+    },
+    "openapi": {
+      "status": 200,
+      "elapsed_ms": 104.3297999999595
+    },
+    "aqi": {
+      "status": 200,
+      "elapsed_ms": 89.86260000028778
+    },
+    "advisory": {
+      "status": 200,
+      "elapsed_ms": 6.504100000256585
+    },
+    "invalid_age": {
+      "status": 422,
+      "elapsed_ms": 2.3417000002154964
+    },
+    "invalid_bool": {
+      "status": 422,
+      "elapsed_ms": 2.627200000006269
+    },
+    "private_extra": {
+      "status": 422,
+      "elapsed_ms": 2.1747999999206513
+    },
+    "unknown_location": {
+      "status": 404,
+      "elapsed_ms": 2.3181000001386565
+    },
+    "uncovered_date": {
+      "status": 422,
+      "elapsed_ms": 2.3203999999168445
+    },
+    "oversized_aqi_length": {
+      "status": 413
+    },
+    "recovery_oversized_aqi_length": {
+      "status": 200,
+      "elapsed_ms": 6.394800000180112
+    },
+    "oversized_aqi_chunked": {
+      "status": 413
+    },
+    "recovery_oversized_aqi_chunked": {
+      "status": 200,
+      "elapsed_ms": 5.970000000161235
+    },
+    "oversized_advisories_length": {
+      "status": 413
+    },
+    "recovery_oversized_advisories_length": {
+      "status": 200,
+      "elapsed_ms": 5.817600000227685
+    },
+    "oversized_advisories_chunked": {
+      "status": 413
+    },
+    "recovery_oversized_advisories_chunked": {
+      "status": 200,
+      "elapsed_ms": 6.0296999999991385
+    },
+    "preflight": {
+      "status": 200
+    }
+  },
+  "profiles": "Synthetic Swagger examples; input values not retained",
+  "genuine_response": {
+    "category_aqi": 62,
+    "aqi_category": "Moderate",
+    "category_method": "ceiling",
+    "sensitivity_guidance": "sensitive_groups",
+    "recommendations": [
+      "If you are unusually sensitive to air pollution, consider shorter, gentler outdoor activity."
+    ],
+    "guidance_kind": "rule_based_airnow",
+    "guidance_version": "airnow-scenario-v1",
+    "guidance_sources": [
+      {
+        "id": "aqi-basics",
+        "title": "EPA AirNow: AQI Basics",
+        "url": "https://www.airnow.gov/aqi/aqi-basics/"
+      },
+      {
+        "id": "aqi-brochure",
+        "title": "EPA: A Guide to Air Quality and Your Health (2014)",
+        "url": "https://www.airnow.gov/sites/default/files/2018-04/aqi_brochure_02_14_0.pdf"
+      },
+      {
+        "id": "particle-guide",
+        "title": "EPA AirNow: Air Quality Guide for Particle Pollution (2023)",
+        "url": "https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf"
+      },
+      {
+        "id": "ozone-guide",
+        "title": "EPA AirNow: Air Quality Guide for Ozone (2023)",
+        "url": "https://document.airnow.gov/air-quality-guide-for-ozone.pdf"
+      },
+      {
+        "id": "older-adults",
+        "title": "EPA: Particle Pollution Exposure",
+        "url": "https://www.epa.gov/pmcourse/particle-pollution-exposure"
+      }
+    ],
+    "location_id": "california",
+    "date": "2021-01-01",
+    "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+    "data_kind": "processed_historical",
+    "is_live": false,
+    "warnings": [
+      "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
+      "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+      "A2 exposure clusters and simulated vulnerability scores are not used for advisory guidance; they are not clinically validated risk estimates.",
+      "Rule-based educational guidance for a historical scenario, not a diagnosis or a clinically validated individual risk prediction. Use current local guidance for real-world decisions.",
+      "The dominant pollutant is unknown. These general ozone/particle precautions do not establish pollutant-specific exposure or equal sensitivity to every pollutant.",
+      "Age 65 is a practical older-adult guidance threshold, not a biological risk boundary. Unusual sensitivity and other uncollected factors may matter at any age.",
+      "Sex, obesity, hypertension, diabetes and smoking do not change these limited rules; this does not establish that these factors have no relationship to pollution risk.",
+      "Category selection rounds upward only for guidance. This PHAS policy does not quantify model uncertainty, recalculate official AQI or validate the historical index."
+    ],
+    "prediction_kind": "historical_advisory_scenario",
+    "estimated_aqi": 61.94636884631777,
+    "model_version": "a2-gb-40efcfb95ec28a468"
+  },
+  "privacy_probe": {
+    "status": 422,
+    "private_text_in_error": false,
+    "no_store": true
+  },
+  "concurrency": {
+    "requests": 80,
+    "workers": 8,
+    "failures": 0,
+    "workload": "40 AQI and 40 advisory requests using genuine numerical anchors",
+    "min_ms": 27.15699999998833,
+    "mean_ms": 42.10434000000873,
+    "p50_ms": 42.436899999984234,
+    "p95_ms": 48.196414999961235,
+    "p99_ms": 50.31221499979891,
+    "max_ms": 51.932899999883375
+  },
+  "startup_and_shutdown": {
+    "graceful_shutdown": true,
+    "startup_ms": 6458.91870000014
+  },
+  "private_profile_fields_or_marker_in_logs": false
+}

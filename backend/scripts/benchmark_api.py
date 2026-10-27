@@ -192,6 +192,13 @@ def measure_aqi(port, reference, concurrency, requests, seen_ids):
     }
 
 
+def check_privacy_probe(status, headers, body, sentinel):
+    """Fail the command if redaction or no-store regresses; never merely record a failed check."""
+    if status != 422 or sentinel in json.dumps(body) or headers.get("cache-control") != "no-store":
+        raise RuntimeError("Privacy probe failed validation, redaction or no-store checks.")
+    return {"status": status, "private_text_in_error": False, "no_store": True}
+
+
 def benchmark(python, startup_runs, requests, levels):
     reference = json.loads((ROOT / "tests/fixtures/a2_aqi_reference.json").read_text())["cases"]
     report = {
@@ -282,13 +289,7 @@ def benchmark(python, startup_runs, requests, levels):
                         "profile": profile,
                     },
                 )
-                if status != 422 or sentinel in json.dumps(body):
-                    raise RuntimeError("Private unknown-field text escaped validation.")
-                report["privacy_probe"] = {
-                    "status": status,
-                    "private_text_in_error": False,
-                    "no_store": headers.get("cache-control") == "no-store",
-                }
+                report["privacy_probe"] = check_privacy_probe(status, headers, body, sentinel)
                 connection.close()
         if not information["graceful_shutdown"]:
             raise RuntimeError("Uvicorn did not shut down gracefully.")

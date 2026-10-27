@@ -17,7 +17,11 @@ React / Swagger
 ## Startup and shared services
 
 `create_app()` in `app/main.py` applies validated settings, registers routers and installs error,
-request-ID and CORS handling. The lifespan function loads the dataset and provider once per process.
+request-ID and CORS handling. A small ASGI body limiter sits inside request-ID/CORS handling,
+so early 413 failures retain the same headers and safe error format. It counts actual bytes on
+both prediction POST routes before JSON decoding and permits at most 64 KiB. It holds only the
+accepted body during that request, handles disconnects, and never calls a model for rejected input.
+The lifespan function loads the dataset and provider once per process.
 The server closes the provider during shutdown. Heavy model imports happen during loading, so
 missing optional libraries do not prevent liveness or historical-only operation.
 
@@ -67,7 +71,7 @@ The state flags reproduce the original one-hot encoding with California as the o
 `ModelProvider` defines `load`, `metadata`, `predict_aqi` and `close`. It receives no profile.
 `PredictionService.advisory()` reuses its validated AQI path and then calls `build_guidance()`.
 The binding keeps one shared lock around inference and result validation. This avoids overlapping
-calls into shared model state. Results must be finite, within 0–500, and use the loaded version.
+calls into shared model state. Results must be finite, within 0â€“500, and use the loaded version.
 The response adds the historical reference AQI only after inference, for comparison.
 
 A failed call returns an error, not a fallback number. A later call may recover from a transient
@@ -105,6 +109,13 @@ Follow one request from its schema through its router, service, provider and res
 the tests for a valid request, a boundary case and a failure. Tests use the genuine asset for model
 checks; fake providers and synthetic profiles are clearly confined to isolated test fixtures.
 Coverage applies to `app/`, not the benchmark/audit tools or frontend. It does not measure scientific validity.
+`verify_http.py` provides repeatable real-server acceptance checks; the benchmark now fails when
+its privacy probe loses no-store rather than only recording a false result. Both commands use
+synthetic verification profiles and preserve the genuine model and dataset.
+
+The body limit is not a public-hosting security boundary: it does not provide authentication, rate
+limits, an upload deadline or an inference execution timeout. Keep the documented loopback binding
+for local work. Public deployment needs separately reviewed ingress limits, TLS and access controls.
 
 Base/runtime and dev requirements are in `pyproject.toml`. Optional model versions are in
 `requirements-model.in`. To intentionally regenerate locks from the model-enabled development environment:
