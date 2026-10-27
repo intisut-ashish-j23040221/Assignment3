@@ -12,7 +12,14 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
     const tooltipRef = useRef(null);
 
     useEffect(() => {
-        if (!data || data.length === 0 || !svgRef.current) return;
+        if (!svgRef.current) return;
+
+        const svg = d3.select(svgRef.current);
+        // Wipe stale SVG elements first
+        svg.selectAll('*').remove();
+
+        // Early return after wiping canvas if data is empty
+        if (!data || data.length === 0) return;
 
         const container = containerRef.current;
         const width = container.clientWidth || 700;
@@ -27,9 +34,6 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
             ...d,
             parsedDate: d.parsedDate || new Date(d.date)
         })).sort((a, b) => a.parsedDate - b.parsedDate);
-
-        const svg = d3.select(svgRef.current);
-        svg.selectAll('*').remove();
 
         svg.attr('viewBox', `0 0 ${width} ${height}`)
            .attr('width', '100%')
@@ -295,16 +299,20 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
     const tooltipRef = useRef(null);
 
     useEffect(() => {
-        if (!data || data.length === 0 || !svgRef.current) return;
+        if (!svgRef.current) return;
+
+        const svg = d3.select(svgRef.current);
+        // Wipe stale SVG elements first
+        svg.selectAll('*').remove();
+
+        // Early return after wiping canvas if data is empty
+        if (!data || data.length === 0) return;
 
         const container = containerRef.current;
         const width = container.clientWidth || 650;
         const margin = { top: 25, right: 20, bottom: 40, left: 45 };
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
-
-        const svg = d3.select(svgRef.current);
-        svg.selectAll('*').remove();
 
         svg.attr('viewBox', `0 0 ${width} ${height}`)
            .attr('width', '100%')
@@ -427,16 +435,20 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
     const tooltipRef = useRef(null);
 
     useEffect(() => {
-        if (!data || data.length === 0 || !svgRef.current) return;
+        if (!svgRef.current) return;
+
+        const svg = d3.select(svgRef.current);
+        // Wipe stale SVG elements first
+        svg.selectAll('*').remove();
+
+        // Early return after wiping canvas if data is empty
+        if (!data || data.length === 0) return;
 
         const container = containerRef.current;
         const width = container.clientWidth || 650;
         const margin = { top: 25, right: 30, bottom: 45, left: 50 };
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
-
-        const svg = d3.select(svgRef.current);
-        svg.selectAll('*').remove();
 
         svg.attr('viewBox', `0 0 ${width} ${height}`)
            .attr('width', '100%')
@@ -591,6 +603,7 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
         if (!svgRef.current) return;
 
         const svg = d3.select(svgRef.current);
+        // Wipe stale SVG elements first
         svg.selectAll('*').remove();
 
         svg.attr('viewBox', `0 0 ${size} ${size * 0.75}`)
@@ -706,16 +719,20 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }
     const tooltipRef = useRef(null);
 
     useEffect(() => {
-        if (!data || data.length === 0 || !svgRef.current) return;
+        if (!svgRef.current) return;
+
+        const svg = d3.select(svgRef.current);
+        // Wipe stale SVG elements first
+        svg.selectAll('*').remove();
+
+        // Early return after wiping canvas if data is empty
+        if (!data || data.length === 0) return;
 
         const container = containerRef.current;
         const width = container.clientWidth || 600;
         const margin = { top: 12, right: 20, bottom: 25, left: 35 };
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
-
-        const svg = d3.select(svgRef.current);
-        svg.selectAll('*').remove();
 
         svg.attr('viewBox', `0 0 ${width} ${height}`)
            .attr('width', '100%')
