@@ -1,6 +1,8 @@
 // frontend/src/App.jsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import HealthProfileForm from "./components/HealthProfile";
+import Header from "./components/Header";
+import OnboardingModal from "./components/OnboardingModal";
 import CurrentAirQuality from "./pages/CurrentAirQuality";
 import Historical from "./pages/Historical";
 import Forecast from "./pages/Forecast";
@@ -41,6 +43,28 @@ const ONBOARDING_STEPS = [
   },
 ];
 
+const PAGE_TOUR_STEPS = {
+  "air-quality": [
+    { step: 1, title: "Location & AQI Reading", body: "Choose a benchmark state and read its latest available daily AQI observation alongside the EPA severity category.", page: "Current Air Quality" },
+    { step: 2, title: "Pollutant Sub-Index Donut", body: "Expand the AQI calculation methodology to compare supported pollutant sub-indices. Ozone values are converted from ppb to ppm before calculation; the center label identifies the highest available sub-index. Slice sizes are relative and do not add up to the composite AQI.", page: "Current Air Quality" },
+    { step: 3, title: "Health Guidance", body: "Use the AQI category guidance to understand the potential impacts for sensitive groups and the general population. This is general EPA-category guidance, not a personal clinical risk score.", page: "Current Air Quality" },
+  ],
+  historical: [
+    { step: 1, title: "Date & Benchmark Controls", body: "Choose a benchmark state and date range to filter the historical EPA observations. The Monthly view remains available alongside the daily calendar.", page: "Historical" },
+    { step: 2, title: "Full-Width Daily Heatmap", body: "The responsive calendar lays dates out across week columns and weekdays. For dates with multiple state records, the cell color represents the peak AQI; lightly outlined empty cells indicate dates without a reading.", page: "Historical" },
+    { step: 3, title: "Interactive Table Synchronization", body: "Click a populated calendar cell, or focus it and press Enter or Space, to highlight that date and scroll to its matching records in the table below.", page: "Historical" },
+  ],
+  forecast: [
+    { step: 1, title: "Illustrative Hourly AQI Trend", body: "Read the line chart as an illustrative 24-hour AQI profile against the 0–500 scale. The app does not currently provide live forecasts, adjustable forecast horizons, or confidence intervals.", page: "Tomorrow's Forecast" },
+  ],
+  profile: [
+    { step: 1, title: "Personal Sensitivity Profile", body: "Configure age, BMI, respiratory and cardiovascular conditions, tobacco status, and exposure inputs. Saving the profile submits these values for a tailored prediction and advisory.", page: "Health Profile" },
+  ],
+  advisory: [
+    { step: 1, title: "Personalised Risk & Advisory", body: "Review the evaluated sensitivity, predicted AQI, exposure zone, and recommendations. These results use the saved profile and available model outputs; they are advisory information, not a clinical diagnosis.", page: "My Advisory" },
+  ],
+};
+
 const FORECAST_HOURLY_DATA = [
   { time: "00:00", aqi: 95 }, { time: "01:00", aqi: 92 }, { time: "02:00", aqi: 89 },
   { time: "03:00", aqi: 86 }, { time: "04:00", aqi: 84 }, { time: "05:00", aqi: 86 },
@@ -54,86 +78,6 @@ const FORECAST_HOURLY_DATA = [
 
 // ─── UI Primitives (Preserved Wireframe Design System) ─────────────────────────
 
-
-// ─── Onboarding Modal ─────────────────────────────────────────────────────────
-
-function OnboardingModal({ onClose }) {
-  const [step, setStep] = useState(0);
-  const current = ONBOARDING_STEPS[step];
-  const isFirst = step === 0;
-  const isLast = step === ONBOARDING_STEPS.length - 1;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-gray-800 opacity-50" onClick={onClose} />
-      <div className="relative z-10 bg-white border-2 border-brand-header w-full max-w-lg">
-        <div className="flex items-center justify-between px-4 py-3 bg-brand-header">
-          <span className="text-xs font-mono text-white/80 uppercase tracking-widest">
-            Introduction — Step {current.step} of {ONBOARDING_STEPS.length}
-          </span>
-          <button
-            onClick={onClose}
-            className="text-xs text-white border border-white/40 px-3 min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-white/20"
-            aria-label="Close introduction"
-          >
-            ✕ Close
-          </button>
-        </div>
-        <div className="flex gap-1 px-4 pt-4">
-          {ONBOARDING_STEPS.map((_, i) => (
-            <div
-              key={i}
-              className={`h-1.5 flex-1 ${i === step ? "bg-brand-cta" : "bg-gray-200"}`}
-            />
-          ))}
-        </div>
-        <div className="px-4 py-5">
-          <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-9 h-9 border-2 border-brand-header bg-brand-header/10 flex items-center justify-center text-base font-bold text-brand-header font-heading">
-              {current.step}
-            </div>
-            <div>
-              <h3 className="text-sm font-heading font-semibold text-brand-header mb-2">{current.title}</h3>
-              <p className="text-sm text-black leading-relaxed">{current.body}</p>
-              <p className="mt-3 text-xs font-mono text-black">
-                Page: <span className="text-brand-secondary font-medium">{current.page}</span>
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3 bg-gray-50 gap-2">
-          <button onClick={onClose} className="text-xs text-black underline hover:text-black min-h-[44px] px-2">
-            Skip Introduction
-          </button>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setStep((s) => s - 1)}
-              disabled={isFirst}
-              className="border border-brand-secondary bg-white text-xs px-4 min-h-[44px] text-brand-secondary hover:bg-brand-secondary/10 disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              ← Back
-            </button>
-            {isLast ? (
-              <button
-                onClick={onClose}
-                className="bg-brand-cta text-black text-xs font-semibold px-4 min-h-[44px] hover:opacity-90 border border-brand-cta"
-              >
-                Get Started
-              </button>
-            ) : (
-              <button
-                onClick={() => setStep((s) => s + 1)}
-                className="bg-brand-cta text-black text-xs font-semibold px-4 min-h-[44px] hover:opacity-90 border border-brand-cta"
-              >
-                Next →
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── Mobile Drawer Navigation ──────────────────────────────────────────────────
 
@@ -237,10 +181,20 @@ function MobileNav({ page, onNavigate, onBack, canGoBack, onOpenGuide, profileSa
 export default function App() {
   const [page, setPage] = useState("air-quality");
   const [pageHistory, setPageHistory] = useState([]);
-  const [showOnboarding, setShowOnboarding] = useState(true);
+  const [onboarding, setOnboarding] = useState(null);
   const [profileSaved, setProfileSaved] = useState(false);
   const [redirectedToProfile, setRedirectedToProfile] = useState(false);
   const [predictionResult, setPredictionResult] = useState(null);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("hasSeenOnboarding") == null) {
+        setOnboarding({ mode: "global" });
+      }
+    } catch (error) {
+      console.error("Unable to read onboarding preference from localStorage:", error);
+    }
+  }, []);
 
   const navigateTo = (id) => {
     setPageHistory((h) => [...h, page]);
@@ -264,42 +218,42 @@ export default function App() {
     });
   };
 
+  const closeOnboarding = () => {
+    if (onboarding?.mode === "global") {
+      try {
+        localStorage.setItem("hasSeenOnboarding", "true");
+      } catch (error) {
+        console.error("Unable to save onboarding preference to localStorage:", error);
+      }
+    }
+    setOnboarding(null);
+  };
+
+  const openGlobalTour = () => setOnboarding({ mode: "global" });
+  const openPageTour = (activePage) => setOnboarding({ mode: "page-specific", activePage });
+  const tourSteps = onboarding?.mode === "global"
+    ? ONBOARDING_STEPS
+    : PAGE_TOUR_STEPS[onboarding?.activePage] || [];
+
   return (
     <div className="min-h-full flex flex-col bg-white font-body">
-      {showOnboarding && <OnboardingModal onClose={() => setShowOnboarding(false)} />}
+      {onboarding && (
+        <OnboardingModal
+          key={`${onboarding.mode}-${onboarding.activePage || "overview"}`}
+          mode={onboarding.mode}
+          activePage={onboarding.activePage}
+          steps={tourSteps}
+          onClose={closeOnboarding}
+        />
+      )}
 
-      {/* Header — Dark Steel Blue (#294A70), Poppins title + inline desktop nav */}
-      <header className="bg-brand-header px-4 md:px-6 py-0 shadow-sm">
-        <div className="max-w-5xl mx-auto flex items-stretch gap-4">
-          <div className="flex items-center gap-3 py-3 flex-shrink-0">
-            <div className="w-8 h-8 border-2 border-white/40 bg-white/20 flex items-center justify-center text-xs font-mono text-white flex-shrink-0">
-              AQI
-            </div>
-            <h1 className="text-sm md:text-base font-heading font-semibold text-white tracking-tight leading-tight">
-              Personal Health Advisory System
-            </h1>
-          </div>
-
-          <nav className="ml-auto hidden md:flex items-stretch">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => handleNavClick(item.id)}
-                className={`relative px-4 text-xs font-medium transition-colors flex flex-col items-center justify-center gap-0.5 border-b-2 ${
-                  page === item.id
-                    ? "border-brand-cta text-white bg-white/10"
-                    : "border-transparent text-white/70 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.id === "advisory" && !profileSaved && page !== item.id && (
-                  <span className="text-[10px] text-white/50 leading-tight">(profile required)</span>
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </header>
+      <Header
+        activeTab={page}
+        onNavigate={handleNavClick}
+        onHome={() => setPage("air-quality")}
+        profileSaved={profileSaved}
+        onOpenTour={openGlobalTour}
+      />
 
       {/* Mobile Nav */}
       <MobileNav
@@ -307,21 +261,26 @@ export default function App() {
         onNavigate={handleNavClick}
         onBack={handleBack}
         canGoBack={pageHistory.length > 0}
-        onOpenGuide={() => setShowOnboarding(true)}
+        onOpenGuide={openGlobalTour}
         profileSaved={profileSaved}
       />
 
       {/* Page Content */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-6 py-4 md:py-6">
         {page === "air-quality" && (
-          <CurrentAirQuality onNavigate={handleNavClick} profileSaved={profileSaved} />
+          <CurrentAirQuality
+            onNavigate={handleNavClick}
+            profileSaved={profileSaved}
+            onOpenPageGuide={() => openPageTour("air-quality")}
+          />
         )}
-        {page === "historical" && <Historical />}
+        {page === "historical" && <Historical onOpenPageGuide={() => openPageTour("historical")} />}
         {page === "forecast" && (
           <Forecast
             onNavigate={handleNavClick}
             profileSaved={profileSaved}
             hourlyData={FORECAST_HOURLY_DATA}
+            onOpenPageGuide={() => openPageTour("forecast")}
           />
         )}
         {page === "profile" && (
@@ -335,10 +294,15 @@ export default function App() {
             redirected={redirectedToProfile}
             onDismissRedirect={() => setRedirectedToProfile(false)}
             setPredictionResult={setPredictionResult}
+            onOpenPageGuide={() => openPageTour("profile")}
           />
         )}
         {page === "advisory" && (
-          <MyAdvisory onNavigate={navigateTo} predictionResult={predictionResult} />
+          <MyAdvisory
+            onNavigate={navigateTo}
+            predictionResult={predictionResult}
+            onOpenPageGuide={() => openPageTour("advisory")}
+          />
         )}
       </main>
 
@@ -347,7 +311,7 @@ export default function App() {
         <div className="max-w-5xl mx-auto px-4 md:px-6 flex items-center justify-between">
           <p className="text-xs font-mono text-brand-header">© 2026 · Group 5 · COS30049</p>
           <button
-            onClick={() => setShowOnboarding(true)}
+            onClick={openGlobalTour}
             className="text-xs text-brand-secondary underline hover:text-brand-header min-h-[44px] flex items-center"
           >
             ? Help / Introduction

@@ -1,9 +1,86 @@
-import React, { useEffect, useState } from "react";
-import { D3HistoricalTimeline, D3MonthlyBarChart } from "../components/D3Charts";
-import { Card, Field, PageHeading, SectionLabel } from "../components/ui";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  D3DailyCalendarHeatmap,
+  D3HourlyExposureHeatmap,
+  D3MonthlyBarChart,
+} from "../components/D3Charts";
+import { Card, Field, PageGuideButton, PageHeading, SectionLabel } from "../components/ui";
 import { fetchHistoricalAQI } from "../api/client";
+import {
+  calculateSubIndexNO2,
+  calculateSubIndexO3,
+  calculateSubIndexPM10,
+  calculateSubIndexPM25,
+  calculateSubIndexSO2,
+  EPA_AQI_CATEGORIES,
+  getAQICategory,
+} from "../utils/aqi";
 
-export default function Historical() {
+function getDominantPollutant(record) {
+  const candidates = [
+    { name: "PM2.5", value: record.pm25, calculate: calculateSubIndexPM25 },
+    { name: "PM10", value: record.pm10, calculate: calculateSubIndexPM10 },
+    { name: "O3", value: record.o3, calculate: calculateSubIndexO3 },
+    { name: "NO2", value: record.no2, calculate: calculateSubIndexNO2 },
+    { name: "SO2", value: record.so2, calculate: calculateSubIndexSO2 },
+  ]
+    .filter(({ value }) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0)
+    .map((pollutant) => ({
+      ...pollutant,
+      subIndex: pollutant.calculate(
+        pollutant.name === "O3" ? Number(pollutant.value) / 1000 : Number(pollutant.value),
+      ),
+    }));
+
+  if (!candidates.length) return "Unavailable";
+  return candidates.reduce((dominant, pollutant) =>
+    pollutant.subIndex > dominant.subIndex ? pollutant : dominant,
+  ).name;
+}
+
+function getHourlyRecords(records) {
+  if (!Array.isArray(records)) return [];
+
+  const flattened = records.flatMap((record) => {
+    const hourlyRows = record.hourly_records || record.hourly_data || record.hourly_readings || record.hourly;
+    return Array.isArray(hourlyRows)
+      ? hourlyRows.map((hourlyRow) => ({ ...record, ...hourlyRow }))
+      : [record];
+  });
+
+  return flattened.flatMap((record) => {
+    const timestamp = String(record.datetime || record.timestamp || record.observed_at || record.date || "");
+    const date = timestamp.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    const explicitHour = record.hour ?? record.hour_of_day ?? record.hour_index;
+    const timestampHour = timestamp.match(/[T ](\d{1,2}):\d{2}/)?.[1];
+    const rawHour = explicitHour ?? timestampHour;
+    const hourMatch = String(rawHour ?? "").match(/^(\d{1,2})(?::\d{2})?$/);
+    const hour = hourMatch ? Number(hourMatch[1]) : NaN;
+    const rawAQI =
+      record.hourly_aqi ??
+      record.aqi ??
+      record.aqi_value ??
+      record.value ??
+      (rawHour !== undefined ? record.daily_aqi : null);
+    const aqi = Number(rawAQI);
+
+    if (!date || !Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isFinite(aqi) || aqi < 0 || aqi > 500) {
+      return [];
+    }
+    return [{ date, hour, aqi }];
+  });
+}
+
+function isHourlyRecord(record) {
+  return (
+    (record.hour !== null && record.hour !== undefined) ||
+    (record.hour_of_day !== null && record.hour_of_day !== undefined) ||
+    (record.hour_index !== null && record.hour_index !== undefined) ||
+    /[T ]\d{1,2}:\d{2}/.test(String(record.datetime || record.timestamp || record.observed_at || ''))
+  );
+}
+
+export default function Historical({ onOpenPageGuide }) {
   const [view, setView] = useState("monthly");
   const [location, setLocation] = useState("California");
   const [from, setFrom] = useState("2021-01-01");
@@ -17,6 +94,9 @@ export default function Historical() {
   const [historicalData, setHistoricalData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState("");
+  const [selectedHeatmapDate, setSelectedHeatmapDate] = useState(null);
+  const dailyTableRef = useRef(null);
+  const dailyTableHeadingRef = useRef(null);
   const invalidDateRange =
     !from ||
     !to ||
@@ -26,6 +106,17 @@ export default function Historical() {
     to > "2023-12-31" ||
     from > to;
   const updating = loading || location !== dLocation || from !== dFrom || to !== dTo || view !== dView;
+  const dailyRecords = historicalData.filter((record) =>
+    record &&
+    !isHourlyRecord(record) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(record.date || "") &&
+    record.daily_aqi !== null &&
+    record.daily_aqi !== undefined &&
+    record.daily_aqi !== "" &&
+    Number.isFinite(Number(record.daily_aqi)) &&
+    Number(record.daily_aqi) >= 0 &&
+    Number(record.daily_aqi) <= 500,
+  );
 
   // Debounced filter application
   useEffect(() => {
@@ -37,6 +128,16 @@ export default function Historical() {
     }, 400);
     return () => clearTimeout(t);
   }, [view, location, from, to]);
+
+  useEffect(() => {
+    setSelectedHeatmapDate(null);
+  }, [dLocation, dFrom, dTo]);
+
+  useEffect(() => {
+    if (!selectedHeatmapDate || !dailyTableRef.current) return;
+    dailyTableRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    dailyTableHeadingRef.current?.focus({ preventScroll: true });
+  }, [selectedHeatmapDate]);
 
   // Load real EPA dataset records from FastAPI
   useEffect(() => {
@@ -78,7 +179,7 @@ export default function Historical() {
   }, [dLocation, dFrom, dTo]);
 
   const monthlyBarData = Object.values(
-    historicalData.reduce((months, record) => {
+    dailyRecords.reduce((months, record) => {
       const monthNum = Number(record.date.slice(5, 7));
       const monthName = new Date(Date.UTC(2021, monthNum - 1, 1)).toLocaleString("en-US", {
         month: "short",
@@ -113,26 +214,38 @@ export default function Historical() {
     }))
     .sort((a, b) => a.month_num - b.month_num);
 
-  const averageAqi = historicalData.length
-    ? historicalData.reduce((sum, record) => sum + Number(record.daily_aqi), 0) / historicalData.length
+  const averageAqi = dailyRecords.length
+    ? dailyRecords.reduce((sum, record) => sum + Number(record.daily_aqi), 0) / dailyRecords.length
     : null;
-  const peakAqi = historicalData.length
-    ? Math.max(...historicalData.map((record) => Number(record.daily_aqi)))
+  const peakAqi = dailyRecords.length
+    ? Math.max(...dailyRecords.map((record) => Number(record.daily_aqi)))
     : null;
   const exceedanceDays = new Set(
-    historicalData
+    dailyRecords
       .filter((record) => Number(record.daily_aqi) > 100)
       .map((record) => record.date),
   ).size;
+  const hourlyRecords = getHourlyRecords(historicalData);
+  const tableRecords = selectedHeatmapDate
+    ? dailyRecords.filter((record) => record.date === selectedHeatmapDate)
+    : dailyRecords;
 
   const applyDatePreset = (startDate, endDate) => {
     setFrom(startDate);
     setTo(endDate);
   };
 
+  const focusTableForDate = (date) => {
+    setSelectedHeatmapDate(date);
+  };
+
   return (
     <div>
-      <PageHeading title="Historical Air Quality" breadcrumb="Home / Historical" />
+      <PageHeading
+        title="Historical Air Quality"
+        breadcrumb="Home / Historical"
+        action={<PageGuideButton onClick={onOpenPageGuide} />}
+      />
 
       {/* Filter Card */}
       <Card className="mb-3">
@@ -240,7 +353,11 @@ export default function Historical() {
       {/* Main Chart Slot: Pure D3 Visualizations */}
       <Card className="mb-3">
         <SectionLabel>
-          Historical AQI Trend — {dView.charAt(0).toUpperCase() + dView.slice(1)} View
+          {dView === "monthly"
+            ? "Historical AQI Trend — Monthly View"
+            : hourlyRecords.length
+              ? "Historical Hourly AQI Exposure"
+              : "Daily AQI Calendar Heatmap"}
           {updating && (
             <span className="text-xs font-normal text-brand-cta ml-2" role="status">UPDATING...</span>
           )}
@@ -255,11 +372,125 @@ export default function Historical() {
             Loading EPA dataset records...
           </div>
         ) : dView === "daily" ? (
-          historicalData.length ? (
-            <D3HistoricalTimeline data={historicalData} height={320} />
-          ) : (
-            <p className="h-64 flex items-center justify-center text-xs text-gray-500 font-mono">No records match the selected filters.</p>
-          )
+          <>
+            <p className="mb-3 text-xs text-gray-600">
+              {hourlyRecords.length
+                ? "Cells summarize available AQI readings by hour and weekday. Hover or focus a cell to inspect the exact readings and dates."
+                : "Each cell represents an observed date; dates without records remain blank. For combined states, cell color uses the maximum AQI and the tooltip lists readings by state."}
+            </p>
+            <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1" aria-label="AQI category legend">
+              {EPA_AQI_CATEGORIES.map((category) => (
+                <span key={category.label} className="inline-flex items-center gap-1 text-[11px] text-gray-800">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-3 w-3 border border-gray-400"
+                    style={{ backgroundColor: category.bg }}
+                  />
+                  {category.label}
+                </span>
+              ))}
+            </div>
+            {hourlyRecords.length ? (
+              <D3HourlyExposureHeatmap data={hourlyRecords} height={260} />
+            ) : dailyRecords.length ? (
+              <D3DailyCalendarHeatmap
+                data={dailyRecords}
+                height={320}
+                startDate={dFrom}
+                endDate={dTo}
+                selectedDate={selectedHeatmapDate}
+                onSelectDate={focusTableForDate}
+              />
+            ) : (
+              <p className="flex h-48 items-center justify-center text-xs text-gray-500 font-mono">
+                No daily observations match the selected filters.
+              </p>
+            )}
+            <section ref={dailyTableRef} className="mt-5 scroll-mt-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  ref={dailyTableHeadingRef}
+                  tabIndex={-1}
+                  className="text-sm font-semibold text-brand-header focus:outline focus:outline-2 focus:outline-brand-secondary"
+                >
+                  Daily AQI Readings {selectedHeatmapDate ? `— ${selectedHeatmapDate}` : ""}
+                </h3>
+                <div className="flex items-center gap-3 text-xs text-gray-600">
+                  <span>{tableRecords.length} record{tableRecords.length === 1 ? "" : "s"}</span>
+                  {selectedHeatmapDate && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedHeatmapDate(null)}
+                      className="min-h-[36px] text-brand-header underline"
+                    >
+                      Show all dates
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="mb-2 text-[11px] text-gray-600">
+                Dominant pollutant is derived as the pollutant with the highest available EPA concentration sub-index.
+              </p>
+              <div className="max-h-80 overflow-auto border border-gray-300">
+                <table aria-label="Daily AQI readings" className="w-full border-collapse text-left text-xs">
+                  <thead className="sticky top-0 bg-gray-100 text-brand-header">
+                    <tr>
+                      {["Date", "State / Location", "AQI Score", "Dominant Pollutant", "Severity Level"].map((heading) => (
+                        <th key={heading} scope="col" className="border border-gray-300 px-3 py-2 font-semibold">
+                          {heading}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tableRecords.map((record, index) => {
+                      const severity = getAQICategory(record.daily_aqi);
+                      const dominant = record.dominant_pollutant || record.governing_pollutant || record.primary_pollutant || getDominantPollutant(record);
+                      return (
+                        <tr
+                          key={`${record.date}-${record.state}-${index}`}
+                          tabIndex={0}
+                          aria-selected={selectedHeatmapDate === record.date}
+                          onClick={() => setSelectedHeatmapDate(record.date)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedHeatmapDate(record.date);
+                            }
+                          }}
+                          className={`cursor-pointer focus:outline focus:outline-2 focus:outline-brand-secondary ${
+                            selectedHeatmapDate === record.date ? "bg-brand-cta/10" : "hover:bg-gray-50"
+                          }`}
+                        >
+                          <td className="border border-gray-200 px-3 py-2 whitespace-nowrap">{record.date}</td>
+                          <td className="border border-gray-200 px-3 py-2">{record.state || "—"}</td>
+                          <td className="border border-gray-200 px-3 py-2 font-semibold">{Number(record.daily_aqi).toFixed(1)}</td>
+                          <td className="border border-gray-200 px-3 py-2">{dominant}</td>
+                          <td className="border border-gray-200 px-3 py-2">
+                            <span
+                              className="inline-block px-1.5 py-0.5"
+                              style={{ backgroundColor: severity.color, color: severity.text }}
+                            >
+                              {severity.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {tableRecords.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-3 py-5 text-center text-gray-500">
+                          {selectedHeatmapDate
+                            ? "No daily readings for the selected date."
+                            : "No daily readings are available for this filter."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
         ) : (
           monthlyBarData.length ? (
             <D3MonthlyBarChart data={monthlyBarData} height={280} />

@@ -1,13 +1,17 @@
 import React from "react";
 import { D3HourlyLineChart } from "../components/D3Charts";
-import { AQIScaleReference, Card, Field, PageHeading, PrimaryButton, SectionLabel, StatusBadge } from "../components/ui";
+import { AQIScaleReference, Card, Field, PageGuideButton, PageHeading, PrimaryButton, SectionLabel, StatusBadge } from "../components/ui";
 
-export default function Forecast({ onNavigate, profileSaved, hourlyData }) {
+export default function Forecast({ onNavigate, profileSaved, hourlyData, onOpenPageGuide }) {
   const handleAdvisory = () => onNavigate(profileSaved ? "advisory" : "profile");
 
   return (
     <div>
-      <PageHeading title="Tomorrow's Forecast" breadcrumb="Home / Tomorrow's Forecast" />
+      <PageHeading
+        title="Tomorrow's Forecast"
+        breadcrumb="Home / Tomorrow's Forecast"
+        action={<PageGuideButton onClick={onOpenPageGuide} />}
+      />
       <AQIScaleReference />
 
       <Card className="mb-3">

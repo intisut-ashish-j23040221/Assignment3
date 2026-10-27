@@ -1347,6 +1347,381 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
 
 const column = (key, label = key.replaceAll('_', ' ')) => ({ key, label });
 
+export function D3PollutantBreakdownDonut({ data = [], height = 280 }) {
+    const chartData = Array.isArray(data)
+        ? data.filter(item =>
+            item.aqi !== null &&
+            item.aqi !== undefined &&
+            item.aqi !== '' &&
+            Number.isFinite(Number(item.aqi)) &&
+            Number(item.aqi) >= 0)
+        : [];
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
+    const primaryPollutant = chartData.reduce(
+        (primary, item) => !primary || item.aqi > primary.aqi ? item : primary,
+        null,
+    );
+
+    useEffect(() => {
+        if (!svgRef.current) return;
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        const width = containerWidth;
+        if (width <= 0 || chartData.length === 0) return;
+
+        svg.attr('viewBox', `0 0 ${width} ${height}`)
+            .attr('width', width)
+            .attr('height', height)
+            .attr('role', 'img')
+            .attr('aria-label', 'Donut chart of pollutant AQI sub-indices');
+
+        const radius = Math.max(10, Math.min(width, height) / 2 - 18);
+        const innerRadius = radius * 0.62;
+        const pie = d3.pie().sort(null).value(item => item.aqi);
+        const arc = d3.arc().innerRadius(innerRadius).outerRadius(radius);
+        const labelArc = d3.arc().innerRadius(innerRadius + (radius - innerRadius) * 0.28).outerRadius(radius);
+        const tooltip = d3.select(tooltipRef.current);
+        const group = svg.append('g').attr('transform', `translate(${width / 2},${height / 2})`);
+        const slices = pie(chartData);
+
+        group.selectAll('path')
+            .data(slices)
+            .join('path')
+            .attr('d', arc)
+            .attr('fill', item => getAQICategory(item.data.aqi).color)
+            .attr('stroke', '#ffffff')
+            .attr('stroke-width', 2)
+            .attr('tabindex', 0)
+            .attr('role', 'graphics-symbol')
+            .attr('aria-label', item => `${item.data.label}, AQI sub-index ${item.data.aqi}`)
+            .on('mousemove focus', (event, item) => {
+                showTooltip(
+                    tooltip,
+                    containerRef.current,
+                    event,
+                    `<div class="font-semibold text-brand-header">${item.data.label}</div>
+                    <div>AQI sub-index: ${item.data.aqi} (${getAQICategory(item.data.aqi).label})</div>
+                    <div>Measured concentration: ${item.data.concentration} ${item.data.unit}</div>`,
+                    18,
+                );
+            })
+            .on('mouseleave blur', () => tooltip.style('opacity', 0));
+
+        group.selectAll('text.slice-label')
+            .data(slices.filter(slice => slice.endAngle - slice.startAngle >= 0.28))
+            .join('text')
+            .attr('class', 'slice-label')
+            .attr('transform', slice => `translate(${labelArc.centroid(slice)})`)
+            .attr('text-anchor', 'middle')
+            .attr('dominant-baseline', 'central')
+            .attr('font-size', slice => slice.endAngle - slice.startAngle < 0.48 ? '8px' : '10px')
+            .attr('font-weight', 700)
+            .attr('fill', slice => getAQICategory(slice.data.aqi).text)
+            .attr('pointer-events', 'none')
+            .text(slice => slice.data.label);
+
+        group.append('text')
+            .attr('text-anchor', 'middle')
+            .attr('y', -7)
+            .attr('font-size', '12px')
+            .attr('font-weight', 600)
+            .attr('fill', '#294A70')
+            .text(primaryPollutant?.label || 'No data');
+        group.append('text')
+            .attr('text-anchor', 'middle')
+            .attr('y', 15)
+            .attr('font-size', '11px')
+            .attr('fill', '#111827')
+            .text(primaryPollutant ? `Driving AQI ${primaryPollutant.aqi}` : '');
+    }, [chartData, containerWidth, height, primaryPollutant]);
+
+    return (
+        <div ref={containerRef} className="relative w-full">
+            {chartData.length ? (
+                <svg ref={svgRef} className="block w-full" />
+            ) : (
+                <div className="flex h-56 items-center justify-center text-xs text-gray-500">
+                    No pollutant sub-index data is available for this observation.
+                </div>
+            )}
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded border border-gray-200 bg-white p-2 text-xs shadow-lg"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
+
+export function D3DailyCalendarHeatmap({
+    data = [],
+    height = 320,
+    startDate,
+    endDate,
+    selectedDate = null,
+    onSelectDate = () => {},
+}) {
+    const chartData = Array.isArray(data) ? data : [];
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
+
+    useEffect(() => {
+        if (!svgRef.current) return;
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+
+        const dailyValues = new Map();
+        chartData.forEach(record => {
+            const value = Number(record.daily_aqi);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(record.date || '') || !Number.isFinite(value) || value < 0 || value > 500) return;
+            const parsedDate = d3.utcParse('%Y-%m-%d')(record.date);
+            if (!parsedDate) return;
+            const entries = dailyValues.get(record.date) || [];
+            entries.push({ record, state: record.state || 'Observation', aqi: value });
+            dailyValues.set(record.date, entries);
+        });
+
+        const rangeStart = startDate && d3.utcParse('%Y-%m-%d')(startDate);
+        const rangeEnd = endDate && d3.utcParse('%Y-%m-%d')(endDate);
+        const years = rangeStart && rangeEnd
+            ? d3.range(rangeStart.getUTCFullYear(), rangeEnd.getUTCFullYear() + 1)
+            : [...new Set([...dailyValues.keys()].map(date => Number(date.slice(0, 4))))].filter(Number.isFinite).sort((a, b) => a - b);
+        if (!years.length || containerWidth <= 0) return;
+
+        const left = 34;
+        const right = 8;
+        const top = 26;
+        const gap = 2;
+        const innerWidth = containerWidth - left - right;
+        const width = containerWidth;
+        const maxWeeks = d3.max(years, year => {
+            const firstDay = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+            const daysInYear = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
+            return Math.ceil((firstDay + daysInYear) / 7);
+        });
+        const maxCell = (innerWidth - (maxWeeks - 1) * gap) / maxWeeks;
+        const step = maxCell + gap;
+        const yearHeight = 7 * step + 28;
+        const chartHeight = Math.max(height, top + years.length * yearHeight + 4);
+        const tooltip = d3.select(tooltipRef.current);
+
+        svg.attr('viewBox', `0 0 ${width} ${chartHeight}`)
+            .attr('width', '100%')
+            .attr('height', chartHeight)
+            .attr('role', 'img')
+            .attr('aria-label', 'Daily AQI calendar heatmap grouped by year, week, and weekday');
+
+        const weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        years.forEach((year, yearIndex) => {
+            const yearTop = top + yearIndex * yearHeight;
+            const group = svg.append('g').attr('transform', `translate(0,${yearTop})`);
+            const yearStart = new Date(Date.UTC(year, 0, 1));
+            const yearEnd = new Date(Date.UTC(year + 1, 0, 1));
+            const daysInYear = d3.utcDay.count(yearStart, yearEnd);
+            const weekCount = Math.ceil((yearStart.getUTCDay() + daysInYear) / 7);
+            const cellWidth = (innerWidth - (weekCount - 1) * gap) / weekCount;
+            const yearDates = d3.utcDays(yearStart, yearEnd).map(date => {
+                const dateString = d3.utcFormat('%Y-%m-%d')(date);
+                const dayOfYear = d3.utcDay.count(yearStart, date);
+                return {
+                    date: dateString,
+                    week: Math.floor((dayOfYear + yearStart.getUTCDay()) / 7),
+                    day: date.getUTCDay(),
+                    entries: dailyValues.get(dateString) || [],
+                };
+            });
+
+            group.append('text')
+                .attr('x', 0)
+                .attr('y', -9)
+                .attr('font-size', '12px')
+                .attr('font-weight', 600)
+                .attr('fill', '#294A70')
+                .text(String(year));
+
+            weekdayLabels.forEach((label, day) => {
+                group.append('text')
+                    .attr('x', left - 5)
+                    .attr('y', day * step + maxCell - 1)
+                    .attr('text-anchor', 'end')
+                    .attr('font-size', '9px')
+                    .attr('fill', '#374151')
+                    .text(label);
+            });
+
+            d3.utcMonths(yearStart, yearEnd).forEach(monthStart => {
+                const dayOfYear = d3.utcDay.count(yearStart, monthStart);
+                const week = Math.floor((dayOfYear + yearStart.getUTCDay()) / 7);
+                group.append('text')
+                    .attr('x', left + week * step)
+                    .attr('y', -9)
+                    .attr('font-size', '9px')
+                    .attr('fill', '#374151')
+                    .text(d3.utcFormat('%b')(monthStart));
+            });
+
+            group.selectAll('rect.day')
+                .data(yearDates)
+                .join('rect')
+                .attr('class', 'day')
+                .attr('x', day => left + day.week * step)
+                .attr('y', day => day.day * step)
+                .attr('width', cellWidth)
+                .attr('height', maxCell)
+                .attr('rx', 1)
+                .attr('fill', day => {
+                    const maxAQI = d3.max(day.entries, entry => entry.aqi);
+                    return maxAQI === undefined ? 'transparent' : getAQICategory(maxAQI).color;
+                })
+                .attr('stroke', day => selectedDate === day.date ? '#294A70' : '#d1d5db')
+                .attr('stroke-width', day => selectedDate === day.date ? 2 : 0.75)
+                .attr('tabindex', day => day.entries.length ? 0 : -1)
+                .attr('role', day => day.entries.length ? 'button' : null)
+                .attr('aria-label', day => {
+                    const maxAQI = d3.max(day.entries, entry => entry.aqi);
+                    return maxAQI === undefined ? `${day.date}, no reading` : `${day.date}, maximum AQI ${maxAQI}`;
+                })
+                .on('mousemove focus', (event, day) => {
+                    if (!day.entries.length) return;
+                    const maxAQI = d3.max(day.entries, entry => entry.aqi);
+                    const details = day.entries.map(entry => `${entry.state}: ${entry.aqi}`).join('<br>');
+                    showTooltip(
+                        tooltip,
+                        containerRef.current,
+                        event,
+                        `<div class="font-semibold text-brand-header">${day.date}</div>
+                        <div>Maximum daily AQI: ${maxAQI}</div>
+                        ${day.entries.length > 1 ? `<div class="mt-1">${details}</div>` : ''}`,
+                        18,
+                    );
+                })
+                .on('mouseleave blur', () => tooltip.style('opacity', 0))
+                .on('click', (event, day) => {
+                    if (day.entries.length) onSelectDate(day.date);
+                })
+                .on('keydown', (event, day) => {
+                    if (day.entries.length && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault();
+                        onSelectDate(day.date);
+                    }
+                });
+        });
+    }, [chartData, containerWidth, height, startDate, endDate, selectedDate, onSelectDate]);
+
+    return (
+        <div ref={containerRef} className="relative w-full">
+            <svg ref={svgRef} className="block w-full" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded border border-gray-200 bg-white p-2 text-xs shadow-lg"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
+
+export function D3HourlyExposureHeatmap({ data = [], height = 230 }) {
+    const chartData = Array.isArray(data) ? data : [];
+    const containerRef = useRef(null);
+    const svgRef = useRef(null);
+    const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
+
+    useEffect(() => {
+        if (!svgRef.current) return;
+        const svg = d3.select(svgRef.current);
+        svg.selectAll('*').remove();
+        if (!chartData.length || containerWidth <= 0) return;
+
+        const left = 40;
+        const top = 24;
+        const width = containerWidth;
+        const cellWidth = (width - left - 8) / 24;
+        const cellHeight = Math.max(16, Math.min(26, (height - top - 8) / 7));
+        const tooltip = d3.select(tooltipRef.current);
+        const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const cells = d3.rollups(
+            chartData,
+            records => ({
+                meanAQI: d3.mean(records, record => record.aqi),
+                records,
+            }),
+            record => new Date(`${record.date}T00:00:00Z`).getUTCDay(),
+            record => record.hour,
+        ).flatMap(([day, hours]) => hours.map(([hour, summary]) => ({ day, hour, ...summary })));
+
+        svg.attr('viewBox', `0 0 ${width} ${height}`)
+            .attr('width', '100%')
+            .attr('height', height)
+            .attr('role', 'img')
+            .attr('aria-label', 'Hourly AQI heatmap by hour and day of week');
+
+        const group = svg.append('g');
+        dayLabels.forEach((label, day) => {
+            group.append('text')
+                .attr('x', left - 6)
+                .attr('y', top + day * cellHeight + cellHeight / 2 + 3)
+                .attr('text-anchor', 'end')
+                .attr('font-size', '10px')
+                .attr('fill', '#374151')
+                .text(label);
+        });
+        d3.range(24).forEach(hour => {
+            if (hour % 3 !== 0) return;
+            group.append('text')
+                .attr('x', left + hour * cellWidth + cellWidth / 2)
+                .attr('y', 14)
+                .attr('text-anchor', 'middle')
+                .attr('font-size', '9px')
+                .attr('fill', '#374151')
+                .text(String(hour).padStart(2, '0'));
+        });
+        group.selectAll('rect.hour-cell')
+            .data(cells)
+            .join('rect')
+            .attr('class', 'hour-cell')
+            .attr('x', cell => left + cell.hour * cellWidth + 1)
+            .attr('y', cell => top + cell.day * cellHeight + 1)
+            .attr('width', Math.max(1, cellWidth - 2))
+            .attr('height', Math.max(1, cellHeight - 2))
+            .attr('fill', cell => getAQICategory(cell.meanAQI).color)
+            .attr('stroke', '#ffffff')
+            .attr('tabindex', 0)
+            .attr('role', 'graphics-symbol')
+            .attr('aria-label', cell => `${dayLabels[cell.day]}, hour ${cell.hour}, mean AQI ${cell.meanAQI.toFixed(1)}`)
+            .on('mousemove focus', (event, cell) => {
+                const values = cell.records.map(record => `${record.date}: ${record.aqi}`).join('<br>');
+                showTooltip(
+                    tooltip,
+                    containerRef.current,
+                    event,
+                    `<div class="font-semibold text-brand-header">${dayLabels[cell.day]} · ${String(cell.hour).padStart(2, '0')}:00</div>
+                    <div>Mean AQI: ${cell.meanAQI.toFixed(1)}</div>
+                    ${values}`,
+                    18,
+                );
+            })
+            .on('mouseleave blur', () => tooltip.style('opacity', 0));
+    }, [chartData, containerWidth, height]);
+
+    return (
+        <div ref={containerRef} className="relative w-full">
+            <svg ref={svgRef} className="block w-full" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded border border-gray-200 bg-white p-2 text-xs shadow-lg"
+                style={{ opacity: 0 }}
+            />
+        </div>
+    );
+}
+
 export function D3HistoricalTimeline({ data = [], height = 340 }) {
     const chartData = Array.isArray(data) ? data : [];
     const columns = chartData.length

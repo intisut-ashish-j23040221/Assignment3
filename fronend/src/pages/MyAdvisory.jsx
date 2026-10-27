@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { D3RiskMatrixScatter } from "../components/D3Charts";
-import { Card, PageHeading, PrimaryButton, SectionLabel, SecondaryButton, StatusBadge } from "../components/ui";
+import { Card, PageGuideButton, PageHeading, PrimaryButton, SectionLabel, SecondaryButton, StatusBadge } from "../components/ui";
 import { fetchPopulationDistribution } from "../api/client";
 
-export default function MyAdvisory({ onNavigate, predictionResult }) {
+export default function MyAdvisory({ onNavigate, predictionResult, onOpenPageGuide }) {
   const [populationData, setPopulationData] = useState([]);
 
   useEffect(() => {
@@ -27,7 +27,11 @@ export default function MyAdvisory({ onNavigate, predictionResult }) {
 
   return (
     <div>
-      <PageHeading title="My Advisory" breadcrumb="Home / My Advisory" />
+      <PageHeading
+        title="My Advisory"
+        breadcrumb="Home / My Advisory"
+        action={<PageGuideButton onClick={onOpenPageGuide} />}
+      />
 
       {/* 2 Summary Cards — Exact Wireframe Layout */}
       <div className="flex flex-col md:grid md:grid-cols-2 gap-3 mb-3">

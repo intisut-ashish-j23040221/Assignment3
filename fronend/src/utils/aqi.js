@@ -51,6 +51,20 @@ export function calculateSubIndexPM25(conc) {
 }
 
 /**
+ * Sub-Index calculation for PM10 (ug/m3, 24-hr truncation)
+ */
+export function calculateSubIndexPM10(conc) {
+  const c = Math.floor(Math.max(0, conc));
+  if (c <= 54) return interpolate(c, 0, 54, 0, 50);
+  if (c <= 154) return interpolate(c, 55, 154, 51, 100);
+  if (c <= 254) return interpolate(c, 155, 254, 101, 150);
+  if (c <= 354) return interpolate(c, 255, 354, 151, 200);
+  if (c <= 424) return interpolate(c, 355, 424, 201, 300);
+  if (c <= 604) return interpolate(c, 425, 604, 301, 500);
+  return 500;
+}
+
+/**
  * Sub-Index calculation for Ozone O3 (ppm, 8-hr truncation)
  */
 export function calculateSubIndexO3(ppm) {

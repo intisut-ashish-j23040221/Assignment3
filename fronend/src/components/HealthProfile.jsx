@@ -77,6 +77,7 @@ export default function HealthProfile({
   redirected,
   onDismissRedirect,
   setPredictionResult,
+  onOpenPageGuide,
 }) {
   const [saved, setSaved] = useState(false);
   const [countdown, setCountdown] = useState(3);
@@ -217,9 +218,20 @@ export default function HealthProfile({
   return (
     <div>
       {/* Page Heading */}
-      <div className="mb-5 border-b-2 border-[#294A70]/20 pb-4">
-        <p className="text-xs font-mono text-black mb-1 truncate">Home / Health Profile</p>
-        <h2 className="text-lg font-heading font-semibold text-[#294A70]">Health Profile</h2>
+      <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-[#294A70]/20 pb-4">
+        <div className="min-w-0">
+          <p className="mb-1 truncate text-xs font-mono text-black">Home / Health Profile</p>
+          <h2 className="text-lg font-heading font-semibold text-[#294A70]">Health Profile</h2>
+        </div>
+        {onOpenPageGuide && (
+          <button
+            type="button"
+            onClick={onOpenPageGuide}
+            className="min-h-[36px] flex-shrink-0 border border-[#2E4A9B] bg-white px-3 text-xs text-[#2E4A9B] hover:bg-[#2E4A9B]/10"
+          >
+            Page Guide
+          </button>
+        )}
       </div>
 
       {redirected && (

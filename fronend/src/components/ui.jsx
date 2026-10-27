@@ -17,12 +17,28 @@ export function SectionLabel({ children }) {
   );
 }
 
-export function PageHeading({ title, breadcrumb }) {
+export function PageHeading({ title, breadcrumb, action }) {
   return (
-    <div className="mb-5 border-b-2 border-brand-header/20 pb-4">
-      <p className="text-xs font-mono text-black mb-1 truncate">{breadcrumb}</p>
-      <h2 className="text-lg font-heading font-semibold text-brand-header">{title}</h2>
+    <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-brand-header/20 pb-4">
+      <div className="min-w-0">
+        <p className="mb-1 truncate text-xs font-mono text-black">{breadcrumb}</p>
+        <h2 className="text-lg font-heading font-semibold text-brand-header">{title}</h2>
+      </div>
+      {action}
     </div>
+  );
+}
+
+export function PageGuideButton({ onClick }) {
+  if (!onClick) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-h-[36px] flex-shrink-0 border border-brand-secondary bg-white px-3 text-xs text-brand-secondary hover:bg-brand-secondary/10"
+    >
+      Page Guide
+    </button>
   );
 }
 
