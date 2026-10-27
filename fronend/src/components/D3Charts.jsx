@@ -2,6 +2,36 @@
 import React, { useRef, useEffect, useId, useState } from 'react';
 import * as d3 from 'd3';
 
+function useContainerWidth(containerRef) {
+    const [width, setWidth] = useState(0);
+
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return undefined;
+
+        const updateWidth = (nextWidth) => {
+            const measuredWidth = Math.floor(nextWidth);
+            setWidth(current => current === measuredWidth ? current : measuredWidth);
+        };
+        updateWidth(container.getBoundingClientRect().width);
+
+        if (typeof ResizeObserver === 'undefined') {
+            const handleResize = () => updateWidth(container.getBoundingClientRect().width);
+            window.addEventListener('resize', handleResize);
+            return () => window.removeEventListener('resize', handleResize);
+        }
+
+        const observer = new ResizeObserver(entries => {
+            const entry = entries[0];
+            if (entry) updateWidth(entry.contentRect.width);
+        });
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [containerRef]);
+
+    return width;
+}
+
 function positionTooltip(tooltip, container, pointerX, pointerY, offsetY = 28) {
     const node = tooltip.node();
     const maxLeft = Math.max(0, container.clientWidth - (node?.offsetWidth || 0));
@@ -40,6 +70,7 @@ function formatCell(value) {
 }
 
 function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, title }) {
+    const chartData = Array.isArray(data) ? data : [];
     const [selectedKey, setSelectedKey] = useState(null);
     const [modalOpen, setModalOpen] = useState(false);
     const [tableOpen, setTableOpen] = useState(false);
@@ -80,7 +111,7 @@ function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, tit
                     </tr>
                 </thead>
                 <tbody>
-                    {data.map((row, index) => {
+                    {chartData.map((row, index) => {
                         const key = rowKey(row, index);
                         const isSelected = selectedKey === key;
                         return (
@@ -107,7 +138,7 @@ function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, tit
                             </tr>
                         );
                     })}
-                    {data.length === 0 && (
+                    {chartData.length === 0 && (
                         <tr>
                             <td colSpan={columns.length} className="px-3 py-5 text-center text-gray-500">
                                 No data available.
@@ -136,7 +167,7 @@ function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, tit
                 onToggle={(event) => setTableOpen(event.currentTarget.open)}
             >
                 <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-brand-header">
-                    View chart data table ({data.length} rows)
+                    View chart data table ({chartData.length} rows)
                 </summary>
                 {tableOpen && renderRows()}
             </details>
@@ -189,6 +220,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
 
     useEffect(() => {
         if (!svgRef.current) return;
@@ -200,8 +232,8 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
         // Early return after wiping canvas if data is empty
         if (!data || data.length === 0) return;
 
-        const container = containerRef.current;
-        const width = container.clientWidth || 700;
+        const width = containerWidth;
+        if (width <= 0) return;
         const margin = { top: 20, right: 25, bottom: 85, left: 45 };
         const margin2 = { top: height - 60, right: 25, bottom: 25, left: 45 };
         const innerWidth = width - margin.left - margin.right;
@@ -369,7 +401,35 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('fill', '#64748b')
             .text('Drag window below to zoom & filter dates:');
 
-        // Brush Definition
+        let syncingZoom = false;
+        let syncingBrush = false;
+        const updateFocus = (domain) => {
+            x.domain(domain);
+            focusLine.attr('d', line);
+            focusArea.attr('d', area);
+            focus.selectAll('circle.data-point').attr('cx', d => x(d.parsedDate));
+            crosshair.attr('x1', 0).attr('x2', 0).style('opacity', 0);
+            hoverDot.style('opacity', 0);
+            tooltip.style('opacity', 0);
+            gX.call(xAxis);
+        };
+
+        const zoom = d3.zoom()
+            .scaleExtent([1, 50])
+            .extent([[0, 0], [innerWidth, innerHeight]])
+            .translateExtent([[0, 0], [innerWidth, innerHeight]])
+            .filter(event => event.type === 'wheel' || event.target.classList?.contains('zoom-overlay'))
+            .on('zoom', (event) => {
+                const visibleDomain = event.transform.rescaleX(x2).domain();
+                updateFocus(visibleDomain);
+                if (syncingZoom) return;
+
+                const selection = visibleDomain.map(date => x2(date));
+                syncingBrush = true;
+                brushGroup.call(brush.move, selection);
+                syncingBrush = false;
+            });
+
         const brush = d3.brushX()
             .extent([[0, 0], [innerWidth, height2]])
             .on('brush end', brushed);
@@ -378,17 +438,18 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('class', 'brush')
             .call(brush);
 
-        // Default initial brush window covering the most recent ~40% of observations
-        const initialWindowStart = innerWidth * 0.45;
-        brushGroup.call(brush.move, [initialWindowStart, innerWidth]);
-
         function brushed(event) {
+            if (syncingBrush) return;
             const selection = event.selection || x2.range();
-            x.domain(selection.map(x2.invert, x2));
-            focusLine.attr('d', line);
-            focusArea.attr('d', area);
-            gX.call(xAxis);
+            const visibleDomain = selection.map(x2.invert, x2);
+            updateFocus(visibleDomain);
+            const scale = innerWidth / Math.max(1, selection[1] - selection[0]);
+            syncingZoom = true;
+            focus.call(zoom.transform, d3.zoomIdentity.translate(-selection[0] * scale, 0).scale(scale));
+            syncingZoom = false;
         }
+
+        focus.call(zoom);
 
         // Interactive hover crosshair & tooltip
         const bisectDate = d3.bisector(d => d.parsedDate).left;
@@ -399,6 +460,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('stroke-dasharray', '3 3')
             .attr('y1', 0)
             .attr('y2', innerHeight)
+            .attr('clip-path', `url(#${clipId})`)
             .style('opacity', 0);
 
         const hoverDot = focus.append('circle')
@@ -406,10 +468,12 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('fill', '#F4A022')
             .attr('stroke', '#ffffff')
             .attr('stroke-width', 2)
+            .attr('clip-path', `url(#${clipId})`)
             .style('opacity', 0);
 
         // Invisible overlay for pointer events
         focus.append('rect')
+            .attr('class', 'zoom-overlay')
             .attr('width', innerWidth)
             .attr('height', innerHeight)
             .attr('fill', 'none')
@@ -453,6 +517,9 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                 tooltip.style('opacity', 0);
             });
 
+        const initialWindowStart = innerWidth * 0.45;
+        brushGroup.call(brush.move, [initialWindowStart, innerWidth]);
+
         focus.selectAll('circle.data-point')
             .data(parsedData)
             .enter()
@@ -463,6 +530,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('r', d => selectedKey === `${d.date}-${d.state}` ? 5 : 3)
             .attr('fill', '#294A70')
             .attr('opacity', d => selectedKey === null || selectedKey === `${d.date}-${d.state}` ? 1 : 0.25)
+            .attr('clip-path', `url(#${clipId})`)
             .attr('tabindex', 0)
             .attr('role', 'button')
             .attr('aria-pressed', d => selectedKey === `${d.date}-${d.state}`)
@@ -490,7 +558,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                 }
             });
 
-    }, [data, height, selectedKey, onSelect, chartId]);
+    }, [data, height, selectedKey, onSelect, chartId, containerWidth]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -513,6 +581,7 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
 
     useEffect(() => {
         if (!svgRef.current) return;
@@ -524,8 +593,8 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
         // Early return after wiping canvas if data is empty
         if (!data || data.length === 0) return;
 
-        const container = containerRef.current;
-        const width = container.clientWidth || 650;
+        const width = containerWidth;
+        if (width <= 0) return;
         const margin = { top: 25, right: 20, bottom: 40, left: 45 };
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
@@ -644,7 +713,7 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
             lg.append('text').attr('x', 13).attr('y', 8).attr('font-size', '9px').attr('fill', '#4b5563').text(key.replace('avg_', '').toUpperCase());
         });
 
-    }, [data, height, selectedKey, onSelect]);
+    }, [data, height, selectedKey, onSelect, containerWidth]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -667,6 +736,8 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
+    const chartId = useId().replace(/:/g, '');
+    const containerWidth = useContainerWidth(containerRef);
 
     useEffect(() => {
         if (!svgRef.current) return;
@@ -678,8 +749,8 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
         // Early return after wiping canvas if data is empty
         if (!data || data.length === 0) return;
 
-        const container = containerRef.current;
-        const width = container.clientWidth || 650;
+        const width = containerWidth;
+        if (width <= 0) return;
         const margin = { top: 25, right: 30, bottom: 45, left: 50 };
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
@@ -695,23 +766,30 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
         const y = d3.scaleLinear().domain([0, 500]).range([innerHeight, 0]);
 
         const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+        const clipId = `clip-scatter-${chartId}`;
+        svg.append('defs').append('clipPath')
+            .attr('id', clipId)
+            .append('rect')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight);
+        const plot = g.append('g').attr('clip-path', `url(#${clipId})`);
 
         // Exposure Zone Background Quadrants
         const xSplit = x(0.35);
         const ySplit = y(100);
 
         // Quadrant 0: Green (Low Vulnerability, Low AQI)
-        g.append('rect').attr('x', 0).attr('y', ySplit).attr('width', xSplit).attr('height', innerHeight - ySplit).attr('fill', '#22c55e').attr('opacity', 0.07);
+        plot.append('rect').attr('class', 'quadrant green').attr('x', 0).attr('y', ySplit).attr('width', xSplit).attr('height', innerHeight - ySplit).attr('fill', '#22c55e').attr('opacity', 0.07);
         // Quadrant 1: Yellow (Low Vulnerability, High AQI)
-        g.append('rect').attr('x', 0).attr('y', 0).attr('width', xSplit).attr('height', ySplit).attr('fill', '#eab308').attr('opacity', 0.07);
+        plot.append('rect').attr('class', 'quadrant yellow').attr('x', 0).attr('y', 0).attr('width', xSplit).attr('height', ySplit).attr('fill', '#eab308').attr('opacity', 0.07);
         // Quadrant 2: Orange (High Vulnerability, Low AQI)
-        g.append('rect').attr('x', xSplit).attr('y', ySplit).attr('width', innerWidth - xSplit).attr('height', innerHeight - ySplit).attr('fill', '#f97316').attr('opacity', 0.08);
+        plot.append('rect').attr('class', 'quadrant orange').attr('x', xSplit).attr('y', ySplit).attr('width', innerWidth - xSplit).attr('height', innerHeight - ySplit).attr('fill', '#f97316').attr('opacity', 0.08);
         // Quadrant 3: Red (High Vulnerability, High AQI)
-        g.append('rect').attr('x', xSplit).attr('y', 0).attr('width', innerWidth - xSplit).attr('height', ySplit).attr('fill', '#ef4444').attr('opacity', 0.10);
+        plot.append('rect').attr('class', 'quadrant red').attr('x', xSplit).attr('y', 0).attr('width', innerWidth - xSplit).attr('height', ySplit).attr('fill', '#ef4444').attr('opacity', 0.10);
 
         // Quadrant dividing cross-lines
-        g.append('line').attr('x1', xSplit).attr('x2', xSplit).attr('y1', 0).attr('y2', innerHeight).attr('stroke', '#cbd5e1').attr('stroke-dasharray', '4 4');
-        g.append('line').attr('x1', 0).attr('x2', innerWidth).attr('y1', ySplit).attr('y2', ySplit).attr('stroke', '#cbd5e1').attr('stroke-dasharray', '4 4');
+        plot.append('line').attr('class', 'x-split').attr('x1', xSplit).attr('x2', xSplit).attr('y1', 0).attr('y2', innerHeight).attr('stroke', '#cbd5e1').attr('stroke-dasharray', '4 4');
+        plot.append('line').attr('class', 'y-split').attr('x1', 0).attr('x2', innerWidth).attr('y1', ySplit).attr('y2', ySplit).attr('stroke', '#cbd5e1').attr('stroke-dasharray', '4 4');
 
         // Quadrant labels
         g.append('text').attr('x', 10).attr('y', innerHeight - 10).attr('font-size', '9px').attr('fill', '#15803d').attr('font-weight', 'bold').text('GREEN ZONE (Baseline)');
@@ -720,8 +798,8 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
         g.append('text').attr('x', innerWidth - 10).attr('y', 15).attr('text-anchor', 'end').attr('font-size', '9px').attr('fill', '#b91c1c').attr('font-weight', 'bold').text('RED ZONE (Severe Danger)');
 
         // Axes
-        g.append('g').attr('transform', `translate(0,${innerHeight})`).call(d3.axisBottom(x).ticks(5)).attr('font-size', '10px');
-        g.append('g').call(d3.axisLeft(y).ticks(5)).attr('font-size', '10px');
+        const xAxisGroup = g.append('g').attr('transform', `translate(0,${innerHeight})`).call(d3.axisBottom(x).ticks(5)).attr('font-size', '10px');
+        const yAxisGroup = g.append('g').call(d3.axisLeft(y).ticks(5)).attr('font-size', '10px');
 
         // Axis labels
         g.append('text').attr('x', innerWidth / 2).attr('y', innerHeight + 35).attr('text-anchor', 'middle').attr('font-size', '11px').attr('fill', '#374151').text('Calibrated Clinical Vulnerability (p_hat)');
@@ -730,8 +808,15 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
         // Color mapper for clusters
         const zoneColors = ['#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
 
+        plot.append('rect')
+            .attr('class', 'zoom-surface')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight)
+            .attr('fill', 'transparent')
+            .attr('pointer-events', 'all');
+
         // Scatter dots
-        g.selectAll('circle.population')
+        plot.selectAll('circle.population')
             .data(data)
             .enter()
             .append('circle')
@@ -771,12 +856,14 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
             });
 
         // Current Active User Pulsing Marker
-        if (userPoint && userPoint.p_hat !== undefined && userPoint.aqi !== undefined) {
+        if (Number.isFinite(userPoint?.p_hat) && Number.isFinite(userPoint?.aqi)) {
             const userX = x(userPoint.p_hat);
             const userY = y(userPoint.aqi);
 
             // Pulsing ripple ring
-            const pulse = g.append('circle')
+            const pulse = plot.append('circle')
+                .datum(userPoint)
+                .attr('class', 'user-position user-pulse')
                 .attr('cx', userX)
                 .attr('cy', userY)
                 .attr('r', 8)
@@ -797,7 +884,9 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
             repeatPulse();
 
             // Center marker
-            g.append('circle')
+            plot.append('circle')
+                .datum(userPoint)
+                .attr('class', 'user-position user-marker')
                 .attr('cx', userX)
                 .attr('cy', userY)
                 .attr('r', 7)
@@ -806,7 +895,7 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
                 .attr('stroke-width', 2.5);
 
             // Floating badge label
-            const labelGroup = g.append('g').attr('transform', `translate(${userX},${userY - 14})`);
+            const labelGroup = plot.append('g').datum(userPoint).attr('class', 'user-position user-label').attr('transform', `translate(${userX},${userY - 14})`);
             labelGroup.append('rect')
                 .attr('x', -45)
                 .attr('y', -16)
@@ -823,7 +912,45 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
                 .text('★ YOUR POSITION');
         }
 
-    }, [data, userPoint, height, selectedKey, onSelect]);
+        const zoom = d3.zoom()
+            .scaleExtent([1, 20])
+            .extent([[0, 0], [innerWidth, innerHeight]])
+            .translateExtent([[0, 0], [innerWidth, innerHeight]])
+            .filter(event => event.type === 'wheel' || event.target.classList?.contains('zoom-surface'))
+            .on('zoom', (event) => {
+                const zoomedX = event.transform.rescaleX(x);
+                const zoomedY = event.transform.rescaleY(y);
+                xAxisGroup.call(d3.axisBottom(zoomedX).ticks(5));
+                yAxisGroup.call(d3.axisLeft(zoomedY).ticks(5));
+
+                const zoomedXSplit = Math.max(0, Math.min(innerWidth, zoomedX(0.35)));
+                const zoomedYSplit = Math.max(0, Math.min(innerHeight, zoomedY(100)));
+                plot.select('.quadrant.green')
+                    .attr('x', 0).attr('y', zoomedYSplit)
+                    .attr('width', zoomedXSplit).attr('height', innerHeight - zoomedYSplit);
+                plot.select('.quadrant.yellow')
+                    .attr('x', 0).attr('y', 0)
+                    .attr('width', zoomedXSplit).attr('height', zoomedYSplit);
+                plot.select('.quadrant.orange')
+                    .attr('x', zoomedXSplit).attr('y', zoomedYSplit)
+                    .attr('width', innerWidth - zoomedXSplit).attr('height', innerHeight - zoomedYSplit);
+                plot.select('.quadrant.red')
+                    .attr('x', zoomedXSplit).attr('y', 0)
+                    .attr('width', innerWidth - zoomedXSplit).attr('height', zoomedYSplit);
+                plot.select('.x-split').attr('x1', zoomedXSplit).attr('x2', zoomedXSplit);
+                plot.select('.y-split').attr('y1', zoomedYSplit).attr('y2', zoomedYSplit);
+                plot.selectAll('circle.population')
+                    .attr('cx', d => zoomedX(d.p_hat))
+                    .attr('cy', d => zoomedY(d.simulated_aqi));
+                plot.selectAll('.user-position')
+                    .attr('cx', d => zoomedX(d.p_hat))
+                    .attr('cy', d => zoomedY(d.aqi))
+                    .filter('.user-label')
+                    .attr('transform', d => `translate(${zoomedX(d.p_hat)},${zoomedY(d.aqi) - 14})`);
+            });
+        g.call(zoom);
+
+    }, [data, userPoint, height, selectedKey, onSelect, containerWidth]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -846,6 +973,7 @@ function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selecte
     const svgRef = useRef(null);
     const containerRef = useRef(null);
     const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
 
     useEffect(() => {
         if (!svgRef.current) return;
@@ -853,15 +981,17 @@ function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selecte
         const svg = d3.select(svgRef.current);
         // Wipe stale SVG elements first
         svg.selectAll('*').remove();
+        if (containerWidth <= 0) return;
         const tooltip = d3.select(tooltipRef.current);
+        const responsiveSize = Math.min(size, containerWidth);
 
-        svg.attr('viewBox', `0 0 ${size} ${size * 0.75}`)
+        svg.attr('viewBox', `0 0 ${responsiveSize} ${responsiveSize * 0.75}`)
            .attr('width', '100%')
-           .attr('height', size * 0.75);
+           .attr('height', responsiveSize * 0.75);
 
-        const cx = size / 2;
-        const cy = size * 0.65;
-        const radius = size * 0.42;
+        const cx = responsiveSize / 2;
+        const cy = responsiveSize * 0.65;
+        const radius = responsiveSize * 0.42;
 
         const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
 
@@ -971,7 +1101,7 @@ function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selecte
             .attr('fill', '#334155')
             .text(`WHO AQHI: ${whoScore} / 10`);
 
-    }, [aqi, whoScore, maxAQI, size, selectedKey, onSelect]);
+    }, [aqi, whoScore, maxAQI, size, selectedKey, onSelect, containerWidth]);
 
     return (
         <div ref={containerRef} className="relative flex flex-col items-center justify-center">
@@ -994,6 +1124,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
+    const containerWidth = useContainerWidth(containerRef);
 
     useEffect(() => {
         if (!svgRef.current) return;
@@ -1005,8 +1136,8 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
         // Early return after wiping canvas if data is empty
         if (!data || data.length === 0) return;
 
-        const container = containerRef.current;
-        const width = container.clientWidth || 600;
+        const width = containerWidth;
+        if (width <= 0) return;
         const margin = { top: 12, right: 20, bottom: 25, left: 35 };
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
@@ -1187,7 +1318,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
                 }
             });
 
-    }, [data, height, domain, selectedKey, onSelect]);
+    }, [data, height, domain, selectedKey, onSelect, containerWidth]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -1204,22 +1335,23 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
 const column = (key, label = key.replaceAll('_', ' ')) => ({ key, label });
 
 export function D3HistoricalTimeline({ data = [], height = 340 }) {
-    const columns = data.length
-        ? Object.keys(data[0])
+    const chartData = Array.isArray(data) ? data : [];
+    const columns = chartData.length
+        ? Object.keys(chartData[0])
             .filter(key => key !== 'parsedDate')
             .map(key => column(key))
         : [column('state'), column('date'), column('daily_aqi', 'Daily AQI'), column('aqi_category'), column('pm25'), column('pm10'), column('o3'), column('no2'), column('so2'), column('high_aqi_alert')];
 
     return (
         <InteractiveChartFrame
-            data={data}
+            data={chartData}
             rowKey={row => `${row.date}-${row.state}`}
             columns={columns}
             height={height}
             title="Historical AQI"
             renderChart={(chartHeight, selectedKey, onSelect, chartId) => (
                 <HistoricalTimelineChart
-                    data={data}
+                    data={chartData}
                     height={chartHeight}
                     selectedKey={selectedKey}
                     onSelect={onSelect}
@@ -1231,6 +1363,7 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
 }
 
 export function D3MonthlyBarChart({ data = [], height = 280 }) {
+    const chartData = Array.isArray(data) ? data : [];
     const columns = [
         column('month_name', 'Month'),
         column('month_num', 'Month Number'),
@@ -1244,14 +1377,14 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
 
     return (
         <InteractiveChartFrame
-            data={data}
+            data={chartData}
             rowKey={row => String(row.month_num)}
             columns={columns}
             height={height}
             title="Monthly Air Quality"
             renderChart={(chartHeight, selectedKey, onSelect) => (
                 <MonthlyBarChart
-                    data={data}
+                    data={chartData}
                     height={chartHeight}
                     selectedKey={selectedKey}
                     onSelect={onSelect}
@@ -1262,6 +1395,7 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
 }
 
 export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 }) {
+    const chartData = Array.isArray(data) ? data : [];
     const columns = [
         column('id'),
         column('age'),
@@ -1276,14 +1410,14 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
 
     return (
         <InteractiveChartFrame
-            data={data}
+            data={chartData}
             rowKey={row => String(row.id)}
             columns={columns}
             height={height}
             title="CDC Risk Matrix"
             renderChart={(chartHeight, selectedKey, onSelect) => (
                 <RiskMatrixScatter
-                    data={data}
+                    data={chartData}
                     userPoint={userPoint}
                     height={chartHeight}
                     selectedKey={selectedKey}
@@ -1295,7 +1429,11 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
 }
 
 export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260 }) {
-    const row = { aqi: Math.round(aqi), who_aqhi: whoScore, max_aqi: maxAQI };
+    const safeMaxAQI = Number.isFinite(maxAQI) && maxAQI > 0 ? maxAQI : 500;
+    const safeAQI = Number.isFinite(aqi) ? Math.max(0, Math.min(safeMaxAQI, aqi)) : 0;
+    const safeWhoScore = Number.isFinite(whoScore) ? whoScore : 0;
+    const safeSize = Number.isFinite(size) && size > 0 ? size : 260;
+    const row = { aqi: Math.round(safeAQI), who_aqhi: safeWhoScore, max_aqi: safeMaxAQI };
 
     return (
         <InteractiveChartFrame
@@ -1306,14 +1444,14 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
                 column('who_aqhi', 'WHO AQHI'),
                 column('max_aqi', 'AQI Scale Maximum'),
             ]}
-            height={size}
+            height={safeSize}
             title="AQI Risk Gauge"
             renderChart={(_, selectedKey, onSelect) => (
                 <RadialGauge
-                    aqi={aqi}
-                    whoScore={whoScore}
-                    maxAQI={maxAQI}
-                    size={size}
+                    aqi={safeAQI}
+                    whoScore={safeWhoScore}
+                    maxAQI={safeMaxAQI}
+                    size={safeSize}
                     selectedKey={selectedKey}
                     onSelect={onSelect}
                 />
@@ -1323,18 +1461,19 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
 }
 
 export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }) {
+    const chartData = Array.isArray(data) ? data : [];
     const columns = [column('time', 'Time'), column('aqi', 'AQI')];
 
     return (
         <InteractiveChartFrame
-            data={data}
+            data={chartData}
             rowKey={row => row.time}
             columns={columns}
             height={height}
             title="Hourly AQI"
             renderChart={(chartHeight, selectedKey, onSelect) => (
                 <HourlyLineChart
-                    data={data}
+                    data={chartData}
                     height={chartHeight}
                     domain={domain}
                     selectedKey={selectedKey}

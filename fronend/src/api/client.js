@@ -1,5 +1,5 @@
 // frontend/src/api/client.js
-const API_BASE_URL = 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
 /**
  * Helper to handle HTTP errors consistently
@@ -118,7 +118,8 @@ export const checkSystemHealth = async () => {
     try {
         const response = await fetch(`${API_BASE_URL}/health`);
         return await handleResponse(response);
-    } catch {
+    } catch (error) {
+        console.error('Unable to check FastAPI system health:', error);
         return { status: 'offline', models_loaded: {} };
     }
 };
