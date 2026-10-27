@@ -1,5 +1,5 @@
 // frontend/src/components/D3Charts.jsx
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useId, useState } from 'react';
 import * as d3 from 'd3';
 
 function positionTooltip(tooltip, container, pointerX, pointerY, offsetY = 28) {
@@ -14,11 +14,178 @@ function positionTooltip(tooltip, container, pointerX, pointerY, offsetY = 28) {
         .style('top', `${top}px`);
 }
 
+function getTooltipPosition(event, container) {
+    if (event.type !== 'focus' && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+        return d3.pointer(event, container);
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const containerBounds = container.getBoundingClientRect();
+    return [
+        bounds.left - containerBounds.left + bounds.width / 2,
+        bounds.top - containerBounds.top + bounds.height / 2,
+    ];
+}
+
+function showTooltip(tooltip, container, event, html, offsetY = 28) {
+    const [pointerX, pointerY] = getTooltipPosition(event, container);
+    tooltip.style('opacity', 1).html(html);
+    positionTooltip(tooltip, container, pointerX, pointerY, offsetY);
+}
+
+function formatCell(value) {
+    if (value === null || value === undefined) return '—';
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+}
+
+function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, title }) {
+    const [selectedKey, setSelectedKey] = useState(null);
+    const [modalOpen, setModalOpen] = useState(false);
+    const [tableOpen, setTableOpen] = useState(false);
+    const chartId = useId().replace(/:/g, '');
+
+    useEffect(() => {
+        if (!modalOpen) return undefined;
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') setModalOpen(false);
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [modalOpen]);
+
+    const handleContextMenu = (event) => {
+        event.preventDefault();
+        setModalOpen(true);
+    };
+
+    const handleChartKeyDown = (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            setModalOpen(true);
+        }
+    };
+
+    const renderRows = (inModal = false) => (
+        <div className={inModal ? 'h-full overflow-auto' : 'max-h-72 overflow-auto'}>
+            <table aria-label={`${title} data`} className="w-full border-collapse text-left text-xs">
+                <caption className="sr-only">{title} chart data</caption>
+                <thead className="sticky top-0 bg-gray-100 text-brand-header">
+                    <tr>
+                        {columns.map((column) => (
+                            <th key={column.key} scope="col" className="border border-gray-300 px-2 py-1.5 font-semibold">
+                                {column.label}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {data.map((row, index) => {
+                        const key = rowKey(row, index);
+                        const isSelected = selectedKey === key;
+                        return (
+                            <tr
+                                key={key}
+                                tabIndex={0}
+                                aria-selected={isSelected}
+                                onClick={() => setSelectedKey(key)}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter' || event.key === ' ') {
+                                        event.preventDefault();
+                                        setSelectedKey(key);
+                                    }
+                                }}
+                                className={`cursor-pointer focus:outline focus:outline-2 focus:outline-brand-secondary ${
+                                    isSelected ? 'bg-brand-cta/20' : 'hover:bg-gray-100'
+                                }`}
+                            >
+                                {columns.map((column) => (
+                                    <td key={column.key} className="border border-gray-200 px-2 py-1.5 whitespace-nowrap">
+                                        {formatCell(row[column.key])}
+                                    </td>
+                                ))}
+                            </tr>
+                        );
+                    })}
+                    {data.length === 0 && (
+                        <tr>
+                            <td colSpan={columns.length} className="px-3 py-5 text-center text-gray-500">
+                                No data available.
+                            </td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+
+    return (
+        <>
+            <div
+                role="group"
+                aria-label={`${title} chart. Focus this chart and press Enter to open the expanded view; right-click to open the chart and data table.`}
+                tabIndex={0}
+                onContextMenu={handleContextMenu}
+                onKeyDown={handleChartKeyDown}
+                className="relative w-full focus:outline focus:outline-2 focus:outline-brand-secondary"
+            >
+                {renderChart(height, selectedKey, setSelectedKey, chartId)}
+            </div>
+            <details
+                className="mt-2 border border-gray-200 bg-white"
+                onToggle={(event) => setTableOpen(event.currentTarget.open)}
+            >
+                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-brand-header">
+                    View chart data table ({data.length} rows)
+                </summary>
+                {tableOpen && renderRows()}
+            </details>
+            {modalOpen && (
+                <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 md:p-6"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setModalOpen(false);
+                    }}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={`${chartId}-dialog-title`}
+                        className="flex max-h-[95vh] w-full max-w-7xl flex-col border-2 border-brand-header bg-white shadow-2xl"
+                        onContextMenu={handleContextMenu}
+                    >
+                        <header className="flex items-center justify-between gap-3 border-b border-gray-200 bg-brand-header px-4 py-3">
+                            <h2 id={`${chartId}-dialog-title`} className="font-heading text-sm font-semibold text-white">
+                                {title} — Expanded Chart & Data
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setModalOpen(false)}
+                                className="min-h-[40px] border border-white/60 px-4 text-sm text-white hover:bg-white/10"
+                            >
+                                Close
+                            </button>
+                        </header>
+                        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                            <div className="min-h-0 overflow-auto border border-gray-200 p-2">
+                                {renderChart(Math.max(height, 560), selectedKey, setSelectedKey, `${chartId}-large`)}
+                            </div>
+                            <div className="min-h-0 overflow-hidden border border-gray-200">
+                                {renderRows(true)}
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            )}
+        </>
+    );
+}
+
 // ==============================================================================
 // CHART 1: Pure D3 Multi-Series Timeline with Brush & Zoom and EPA Bands
 // ==============================================================================
 
-export function D3HistoricalTimeline({ data = [], height = 340 }) {
+function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelect, chartId }) {
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -54,9 +221,9 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
         // Tooltip selection
         const tooltip = d3.select(tooltipRef.current);
 
-        // Clip path for main chart zoom
+        const clipId = `clip-timeline-${chartId}`;
         svg.append('defs').append('clipPath')
-            .attr('id', 'clip-timeline')
+            .attr('id', clipId)
             .append('rect')
             .attr('width', innerWidth)
             .attr('height', innerHeight);
@@ -136,7 +303,7 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
             .curve(d3.curveMonotoneX);
 
         // Add area with gradient
-        const gradientId = 'timeline-aqi-grad';
+        const gradientId = `timeline-aqi-grad-${chartId}`;
         const grad = svg.append('defs').append('linearGradient')
             .attr('id', gradientId)
             .attr('x1', '0%').attr('y1', '0%')
@@ -146,13 +313,13 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
 
         const focusArea = focus.append('path')
             .datum(parsedData)
-            .attr('clip-path', 'url(#clip-timeline)')
+            .attr('clip-path', `url(#${clipId})`)
             .attr('fill', `url(#${gradientId})`)
             .attr('d', area);
 
         const focusLine = focus.append('path')
             .datum(parsedData)
-            .attr('clip-path', 'url(#clip-timeline)')
+            .attr('clip-path', `url(#${clipId})`)
             .attr('fill', 'none')
             .attr('stroke', '#294A70')
             .attr('stroke-width', 2)
@@ -286,7 +453,44 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
                 tooltip.style('opacity', 0);
             });
 
-    }, [data, height]);
+        focus.selectAll('circle.data-point')
+            .data(parsedData)
+            .enter()
+            .append('circle')
+            .attr('class', 'data-point')
+            .attr('cx', d => x(d.parsedDate))
+            .attr('cy', d => y(d.daily_aqi))
+            .attr('r', d => selectedKey === `${d.date}-${d.state}` ? 5 : 3)
+            .attr('fill', '#294A70')
+            .attr('opacity', d => selectedKey === null || selectedKey === `${d.date}-${d.state}` ? 1 : 0.25)
+            .attr('tabindex', 0)
+            .attr('role', 'button')
+            .attr('aria-pressed', d => selectedKey === `${d.date}-${d.state}`)
+            .attr('aria-label', d => `${d.date}, ${d.state}, AQI ${d.daily_aqi}`)
+            .on('mousemove focus', function (event, d) {
+                showTooltip(
+                    tooltip,
+                    containerRef.current,
+                    event,
+                    `<div class="font-bold text-gray-900 text-xs">${d.date} (${d.state})</div>
+                    <div class="text-xs text-brand-header">Daily AQI: ${d.daily_aqi} (${d.aqi_category})</div>
+                    <div class="text-[11px] text-gray-600">PM2.5: ${d.pm25} µg/m³ · O3: ${d.o3} ppb</div>`,
+                    40,
+                );
+            })
+            .on('mouseleave blur', () => tooltip.style('opacity', 0))
+            .on('click', function (event, d) {
+                event.stopPropagation();
+                onSelect(`${d.date}-${d.state}`);
+            })
+            .on('keydown', function (event, d) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(`${d.date}-${d.state}`);
+                }
+            });
+
+    }, [data, height, selectedKey, onSelect, chartId]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -305,7 +509,7 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
 // CHART 2: Pure D3 Grouped Bar Chart (Criteria Pollutants Across Months)
 // ==============================================================================
 
-export function D3MonthlyBarChart({ data = [], height = 280 }) {
+function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -381,7 +585,13 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
             .attr('transform', d => `translate(${x0(d.month_name)},0)`);
 
         monthGroup.selectAll('rect')
-            .data(d => subgroups.map(key => ({ key, value: d[key] || 0, month: d.month_name, avg_aqi: d.avg_aqi })))
+            .data(d => subgroups.map(key => ({
+                key,
+                value: d[key] || 0,
+                month: d.month_name,
+                month_num: d.month_num,
+                avg_aqi: d.avg_aqi,
+            })))
             .enter()
             .append('rect')
             .attr('x', d => x1(d.key))
@@ -389,23 +599,35 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
             .attr('width', x1.bandwidth())
             .attr('height', 0)
             .attr('fill', d => color(d.key))
+            .attr('opacity', d => selectedKey === null || selectedKey === String(d.month_num) ? 1 : 0.25)
             .attr('rx', 2)
-            .on('mousemove', function (event, d) {
-                d3.select(this).attr('opacity', 0.8);
-                const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
-                tooltip
-                    .style('opacity', 1)
-                    .html(`
+            .attr('tabindex', 0)
+            .attr('role', 'button')
+            .attr('aria-pressed', d => selectedKey === String(d.month_num))
+            .attr('aria-label', d => `${d.month}, ${subgroupLabels[d.key]}: ${d.value}; monthly average AQI ${d.avg_aqi}`)
+            .on('mousemove focus', function (event, d) {
+                d3.select(this).attr('opacity', 1);
+                showTooltip(tooltip, containerRef.current, event, `
                         <div class="font-bold text-xs text-gray-900">${d.month} — ${subgroupLabels[d.key]}</div>
                         <div class="text-xs text-gray-700 mt-1">Concentration: <span class="font-semibold">${d.value}</span></div>
                         <div class="text-[11px] text-gray-500">Overall Month AQI: ${d.avg_aqi}</div>
-                    `);
-                positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 35);
+                    `, 35);
             })
-            .on('mouseleave', function () {
-                d3.select(this).attr('opacity', 1);
+            .on('mouseleave blur', function (event, d) {
+                d3.select(this).attr('opacity', selectedKey === null || selectedKey === String(d.month_num) ? 1 : 0.25);
                 tooltip.style('opacity', 0);
             })
+            .on('click', function (event, d) {
+                event.stopPropagation();
+                onSelect(String(d.month_num));
+            })
+            .on('keydown', function (event, d) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(String(d.month_num));
+                }
+            });
+        monthGroup.selectAll('rect')
             .transition()
             .duration(600)
             .delay((_, i) => i * 30)
@@ -422,7 +644,7 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
             lg.append('text').attr('x', 13).attr('y', 8).attr('font-size', '9px').attr('fill', '#4b5563').text(key.replace('avg_', '').toUpperCase());
         });
 
-    }, [data, height]);
+    }, [data, height, selectedKey, onSelect]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -441,7 +663,7 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
 // CHART 3: Pure D3 Multi-Modal Risk Matrix (CDC Survey Scatter Plot)
 // ==============================================================================
 
-export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 }) {
+function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selectedKey, onSelect }) {
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -516,24 +738,36 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
             .attr('class', 'population')
             .attr('cx', d => x(d.p_hat))
             .attr('cy', d => y(d.simulated_aqi))
-            .attr('r', 3.5)
+            .attr('r', d => selectedKey === String(d.id) ? 6 : 3.5)
             .attr('fill', d => zoneColors[d.zone_id % 4])
-            .attr('opacity', 0.65)
-            .on('mousemove', function (event, d) {
+            .attr('opacity', d => selectedKey === null || selectedKey === String(d.id) ? 0.65 : 0.25)
+            .attr('tabindex', 0)
+            .attr('role', 'button')
+            .attr('aria-pressed', d => selectedKey === String(d.id))
+            .attr('aria-label', d => `${d.zone_name}, age ${d.age}, vulnerability ${d.p_hat}, AQI ${d.simulated_aqi}`)
+            .on('mousemove focus', function (event, d) {
                 d3.select(this).attr('r', 6).attr('opacity', 1);
-                const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
-                tooltip
-                    .style('opacity', 1)
-                    .html(`
+                showTooltip(tooltip, containerRef.current, event, `
                         <div class="font-bold text-xs text-gray-900">${d.zone_name}</div>
                         <div class="text-xs text-gray-600">Age: ${d.age} · Asthma: ${d.has_asthma ? 'Yes' : 'No'} · Smoker: ${d.is_smoker ? 'Yes' : 'No'}</div>
                         <div class="text-xs font-mono mt-1 text-brand-header">p_hat: ${d.p_hat} | AQI: ${d.simulated_aqi}</div>
-                    `);
-                positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 35);
+                    `, 35);
             })
-            .on('mouseleave', function () {
-                d3.select(this).attr('r', 3.5).attr('opacity', 0.65);
+            .on('mouseleave blur', function (event, d) {
+                d3.select(this)
+                    .attr('r', selectedKey === String(d.id) ? 6 : 3.5)
+                    .attr('opacity', selectedKey === null || selectedKey === String(d.id) ? 0.65 : 0.25);
                 tooltip.style('opacity', 0);
+            })
+            .on('click', function (event, d) {
+                event.stopPropagation();
+                onSelect(String(d.id));
+            })
+            .on('keydown', function (event, d) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(String(d.id));
+                }
             });
 
         // Current Active User Pulsing Marker
@@ -589,7 +823,7 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
                 .text('★ YOUR POSITION');
         }
 
-    }, [data, userPoint, height]);
+    }, [data, userPoint, height, selectedKey, onSelect]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -608,8 +842,10 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
 // CHART 4: Pure D3 Dual Radial Gauge & WHO AQHI Donut Chart
 // ==============================================================================
 
-export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260 }) {
+function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selectedKey, onSelect }) {
     const svgRef = useRef(null);
+    const containerRef = useRef(null);
+    const tooltipRef = useRef(null);
 
     useEffect(() => {
         if (!svgRef.current) return;
@@ -617,6 +853,7 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
         const svg = d3.select(svgRef.current);
         // Wipe stale SVG elements first
         svg.selectAll('*').remove();
+        const tooltip = d3.select(tooltipRef.current);
 
         svg.attr('viewBox', `0 0 ${size} ${size * 0.75}`)
            .attr('width', '100%')
@@ -663,7 +900,30 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
         const foreground = g.append('path')
             .datum({ endAngle: -Math.PI / 2 })
             .attr('fill', gaugeColor)
-            .attr('d', arcFill);
+            .attr('d', arcFill)
+            .attr('stroke', selectedKey === String(Math.round(safeAqi)) ? '#F4A022' : null)
+            .attr('stroke-width', selectedKey === String(Math.round(safeAqi)) ? 4 : null)
+            .attr('tabindex', 0)
+            .attr('role', 'button')
+            .attr('aria-pressed', selectedKey === String(Math.round(safeAqi)))
+            .attr('aria-label', `AQI ${Math.round(safeAqi)}, WHO AQHI ${whoScore} out of 10`)
+            .on('mousemove focus', (event) => {
+                showTooltip(
+                    tooltip,
+                    containerRef.current,
+                    event,
+                    `<div class="font-semibold text-brand-header">Composite AQI: ${Math.round(safeAqi)}</div>
+                    <div class="text-xs text-gray-700">WHO AQHI: ${whoScore} / 10</div>`,
+                );
+            })
+            .on('mouseleave blur', () => tooltip.style('opacity', 0))
+            .on('click', () => onSelect(String(Math.round(safeAqi))))
+            .on('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(String(Math.round(safeAqi)));
+                }
+            });
 
         foreground.transition()
             .duration(900)
@@ -711,11 +971,16 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
             .attr('fill', '#334155')
             .text(`WHO AQHI: ${whoScore} / 10`);
 
-    }, [aqi, whoScore, maxAQI, size]);
+    }, [aqi, whoScore, maxAQI, size, selectedKey, onSelect]);
 
     return (
-        <div className="flex flex-col items-center justify-center">
+        <div ref={containerRef} className="relative flex flex-col items-center justify-center">
             <svg ref={svgRef} className="block" />
+            <div
+                ref={tooltipRef}
+                className="pointer-events-none absolute z-50 max-w-[90%] rounded border border-gray-200 bg-white p-2.5 text-xs shadow-lg"
+                style={{ opacity: 0 }}
+            />
         </div>
     );
 }
@@ -725,7 +990,7 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260
 // CHART 5: Pure D3 Hourly Diurnal Line Chart (Page 1 & Page 3 wireframe slots)
 // ==============================================================================
 
-export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }) {
+function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedKey, onSelect }) {
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -871,12 +1136,58 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }
                     <div class="font-semibold text-brand-header text-xs">AQI: ${d.aqi}</div>
                 `);
             positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 30);
+        }).on('click', function (event) {
+            const [mouseX] = d3.pointer(event);
+            const nearestTime = data.reduce((nearest, item) =>
+                Math.abs(x(item.time) - mouseX) < Math.abs(x(nearest.time) - mouseX) ? item : nearest,
+            data[0]);
+            onSelect(nearestTime.time);
         }).on('mouseleave', () => {
             hoverDot.style('opacity', 0);
             tooltip.style('opacity', 0);
         });
 
-    }, [data, height, domain]);
+        g.selectAll('circle.data-point')
+            .data(data)
+            .enter()
+            .append('circle')
+            .attr('class', 'data-point')
+            .attr('cx', d => x(d.time))
+            .attr('cy', d => y(d.aqi))
+            .attr('r', d => selectedKey === d.time ? 6 : 3.5)
+            .attr('fill', '#294A70')
+            .attr('opacity', d => selectedKey === null || selectedKey === d.time ? 1 : 0.25)
+            .attr('tabindex', 0)
+            .attr('role', 'button')
+            .attr('aria-pressed', d => selectedKey === d.time)
+            .attr('aria-label', d => `${d.time}, AQI ${d.aqi}`)
+            .on('mousemove focus', (event, d) => {
+                hoverDot.attr('cx', x(d.time)).attr('cy', y(d.aqi)).style('opacity', 1);
+                showTooltip(
+                    tooltip,
+                    containerRef.current,
+                    event,
+                    `<div class="font-mono text-brand-header text-[11px]">${d.time}</div>
+                    <div class="font-semibold text-brand-header text-xs">AQI: ${d.aqi}</div>`,
+                    30,
+                );
+            })
+            .on('mouseleave blur', () => {
+                hoverDot.style('opacity', 0);
+                tooltip.style('opacity', 0);
+            })
+            .on('click', function (event, d) {
+                event.stopPropagation();
+                onSelect(d.time);
+            })
+            .on('keydown', function (event, d) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(d.time);
+                }
+            });
+
+    }, [data, height, domain, selectedKey, onSelect]);
 
     return (
         <div ref={containerRef} className="relative w-full">
@@ -887,5 +1198,149 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }
                 style={{ opacity: 0 }}
             />
         </div>
+    );
+}
+
+const column = (key, label = key.replaceAll('_', ' ')) => ({ key, label });
+
+export function D3HistoricalTimeline({ data = [], height = 340 }) {
+    const columns = data.length
+        ? Object.keys(data[0])
+            .filter(key => key !== 'parsedDate')
+            .map(key => column(key))
+        : [column('state'), column('date'), column('daily_aqi', 'Daily AQI'), column('aqi_category'), column('pm25'), column('pm10'), column('o3'), column('no2'), column('so2'), column('high_aqi_alert')];
+
+    return (
+        <InteractiveChartFrame
+            data={data}
+            rowKey={row => `${row.date}-${row.state}`}
+            columns={columns}
+            height={height}
+            title="Historical AQI"
+            renderChart={(chartHeight, selectedKey, onSelect, chartId) => (
+                <HistoricalTimelineChart
+                    data={data}
+                    height={chartHeight}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                    chartId={chartId}
+                />
+            )}
+        />
+    );
+}
+
+export function D3MonthlyBarChart({ data = [], height = 280 }) {
+    const columns = [
+        column('month_name', 'Month'),
+        column('month_num', 'Month Number'),
+        column('avg_aqi', 'Average AQI'),
+        column('max_aqi', 'Peak AQI'),
+        column('record_count', 'Observation Count'),
+        column('avg_pm25', 'Average PM2.5'),
+        column('avg_o3', 'Average O3'),
+        column('avg_no2', 'Average NO2'),
+    ];
+
+    return (
+        <InteractiveChartFrame
+            data={data}
+            rowKey={row => String(row.month_num)}
+            columns={columns}
+            height={height}
+            title="Monthly Air Quality"
+            renderChart={(chartHeight, selectedKey, onSelect) => (
+                <MonthlyBarChart
+                    data={data}
+                    height={chartHeight}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                />
+            )}
+        />
+    );
+}
+
+export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 }) {
+    const columns = [
+        column('id'),
+        column('age'),
+        column('p_hat', 'Vulnerability Probability'),
+        column('simulated_aqi', 'Simulated AQI'),
+        column('zone_id'),
+        column('zone_name'),
+        column('has_asthma'),
+        column('has_copd'),
+        column('is_smoker'),
+    ];
+
+    return (
+        <InteractiveChartFrame
+            data={data}
+            rowKey={row => String(row.id)}
+            columns={columns}
+            height={height}
+            title="CDC Risk Matrix"
+            renderChart={(chartHeight, selectedKey, onSelect) => (
+                <RiskMatrixScatter
+                    data={data}
+                    userPoint={userPoint}
+                    height={chartHeight}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                />
+            )}
+        />
+    );
+}
+
+export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260 }) {
+    const row = { aqi: Math.round(aqi), who_aqhi: whoScore, max_aqi: maxAQI };
+
+    return (
+        <InteractiveChartFrame
+            data={[row]}
+            rowKey={item => String(item.aqi)}
+            columns={[
+                column('aqi', 'Composite AQI'),
+                column('who_aqhi', 'WHO AQHI'),
+                column('max_aqi', 'AQI Scale Maximum'),
+            ]}
+            height={size}
+            title="AQI Risk Gauge"
+            renderChart={(_, selectedKey, onSelect) => (
+                <RadialGauge
+                    aqi={aqi}
+                    whoScore={whoScore}
+                    maxAQI={maxAQI}
+                    size={size}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                />
+            )}
+        />
+    );
+}
+
+export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }) {
+    const columns = [column('time', 'Time'), column('aqi', 'AQI')];
+
+    return (
+        <InteractiveChartFrame
+            data={data}
+            rowKey={row => row.time}
+            columns={columns}
+            height={height}
+            title="Hourly AQI"
+            renderChart={(chartHeight, selectedKey, onSelect) => (
+                <HourlyLineChart
+                    data={data}
+                    height={chartHeight}
+                    domain={domain}
+                    selectedKey={selectedKey}
+                    onSelect={onSelect}
+                />
+            )}
+        />
     );
 }
