@@ -29,7 +29,8 @@ async function handleResponse(response) {
  */
 export const fetchHistoricalAQI = async (state = '', startDate = '', endDate = '', limit = 1000) => {
     const params = new URLSearchParams();
-    if (state && state !== 'All') params.append('state', state);
+    const requestedState = state === 'All 4 Benchmark States (Combined)' ? 'All' : state;
+    if (requestedState && requestedState !== 'All') params.append('state', requestedState);
     if (startDate) params.append('start_date', startDate);
     if (endDate) params.append('end_date', endDate);
     if (limit) params.append('limit', limit.toString());

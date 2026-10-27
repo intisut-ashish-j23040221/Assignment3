@@ -8,12 +8,12 @@ import {
 } from "./components/D3Charts";
 import {
   fetchHistoricalAQI,
-  fetchMonthlySummary,
   fetchPopulationDistribution,
   submitPredictionRequest,
   saveUserProfile,
-  getUserProfile,
 } from "./api/client";
+import HealthProfileForm from "./components/HealthProfile";
+import { EPA_AQI_CATEGORIES, getAQICategory } from "./utils/aqi";
 
 const NAV_ITEMS = [
   { id: "air-quality", label: "Current Air Quality" },
@@ -23,32 +23,25 @@ const NAV_ITEMS = [
   { id: "advisory", label: "My Advisory" },
 ];
 
-// Malaysian DOE & EPA Harmonized Scale with WCAG AA verified text contrast
-const API_SCALE = [
-  { label: "Good", range: "0–50", bg: "#22c55e", text: "#000000", weight: "font-normal" },
-  { label: "Moderate", range: "51–100", bg: "#eab308", text: "#000000", weight: "font-normal" },
-  { label: "Unhealthy", range: "101–200", bg: "#f97316", text: "#000000", weight: "font-semibold" },
-  { label: "Very Unhealthy", range: "201–300", bg: "#ef4444", text: "#000000", weight: "font-semibold" },
-  { label: "Hazardous", range: ">300", bg: "#7f1d1d", text: "#ffffff", weight: "font-bold" },
-];
+const AQI_SCALE = EPA_AQI_CATEGORIES;
 
 const ONBOARDING_STEPS = [
   {
     step: 1,
-    title: "Select your location and view current API",
-    body: "Use the Current Air Quality page to choose your location and see the latest API reading. The API (Air Pollution Index) value shows how clean or polluted the air is at any given moment.",
+    title: "Select your location and view current AQI",
+    body: "Use the Current Air Quality page to choose a benchmark state and review its latest available Air Quality Index (AQI) reading.",
     page: "Current Air Quality",
   },
   {
     step: 2,
     title: "Explore historical air-quality trends using filters",
-    body: "The Historical page lets you apply date range and location filters to view past API data. Use the Daily, Monthly, or Yearly toggle to examine trends over time.",
+    body: "The Historical page lets you filter the 2021–2023 EPA dataset by benchmark state and date range, then examine daily or monthly trends.",
     page: "Historical",
   },
   {
     step: 3,
-    title: "Check tomorrow's predicted API",
-    body: "The Tomorrow's Forecast page shows the predicted API for the next day based on historical patterns and weather data. Use this to plan your outdoor activities in advance.",
+    title: "Review the AQI forecast",
+    body: "The Tomorrow's Forecast page presents the available AQI forecast information. Use the Health Profile to receive a personalised advisory.",
     page: "Tomorrow's Forecast",
   },
   {
@@ -59,36 +52,15 @@ const ONBOARDING_STEPS = [
   },
 ];
 
-// Sample Diurnal Readings (Kuala Lumpur 24h)
-const LAST_24H_DATA = [
-  { time: "00:00", api: 72 }, { time: "01:00", api: 68 }, { time: "02:00", api: 65 },
-  { time: "03:00", api: 63 }, { time: "04:00", api: 61 }, { time: "05:00", api: 64 },
-  { time: "06:00", api: 70 }, { time: "07:00", api: 78 }, { time: "08:00", api: 85 },
-  { time: "09:00", api: 91 }, { time: "10:00", api: 95 }, { time: "11:00", api: 98 },
-  { time: "12:00", api: 96 }, { time: "13:00", api: 93 }, { time: "14:00", api: 90 },
-  { time: "15:00", api: 88 }, { time: "16:00", api: 86 }, { time: "17:00", api: 89 },
-  { time: "18:00", api: 92 }, { time: "19:00", api: 90 }, { time: "20:00", api: 88 },
-  { time: "21:00", api: 85 }, { time: "22:00", api: 82 }, { time: "23:00", api: 87 },
-];
-
 const FORECAST_HOURLY_DATA = [
-  { time: "00:00", api: 95 }, { time: "01:00", api: 92 }, { time: "02:00", api: 89 },
-  { time: "03:00", api: 86 }, { time: "04:00", api: 84 }, { time: "05:00", api: 86 },
-  { time: "06:00", api: 91 }, { time: "07:00", api: 98 }, { time: "08:00", api: 105 },
-  { time: "09:00", api: 110 }, { time: "10:00", api: 114 }, { time: "11:00", api: 117 },
-  { time: "12:00", api: 118 }, { time: "13:00", api: 116 }, { time: "14:00", api: 113 },
-  { time: "15:00", api: 110 }, { time: "16:00", api: 112 }, { time: "17:00", api: 115 },
-  { time: "18:00", api: 113 }, { time: "19:00", api: 108 }, { time: "20:00", api: 104 },
-  { time: "21:00", api: 100 }, { time: "22:00", api: 97 }, { time: "23:00", api: 95 },
-];
-
-// Pollutant Reference Context
-const POLLUTANTS = [
-  { label: "PM2.5", value: "24 µg/m³", name: "Fine Particles", note: "Safe: <25 µg/m³" },
-  { label: "PM10", value: "38 µg/m³", name: "Coarse Particles", note: "Safe: <50 µg/m³" },
-  { label: "O3", value: "61 ppb", name: "Ozone", note: "Safe: <70 ppb" },
-  { label: "NO2", value: "18 ppb", name: "Nitrogen Dioxide", note: "Safe: <100 ppb" },
-  { label: "CO", value: "0.4 ppm", name: "Carbon Monoxide", note: "Safe: <9 ppm" },
+  { time: "00:00", aqi: 95 }, { time: "01:00", aqi: 92 }, { time: "02:00", aqi: 89 },
+  { time: "03:00", aqi: 86 }, { time: "04:00", aqi: 84 }, { time: "05:00", aqi: 86 },
+  { time: "06:00", aqi: 91 }, { time: "07:00", aqi: 98 }, { time: "08:00", aqi: 105 },
+  { time: "09:00", aqi: 110 }, { time: "10:00", aqi: 114 }, { time: "11:00", aqi: 117 },
+  { time: "12:00", aqi: 118 }, { time: "13:00", aqi: 116 }, { time: "14:00", aqi: 113 },
+  { time: "15:00", aqi: 110 }, { time: "16:00", aqi: 112 }, { time: "17:00", aqi: 115 },
+  { time: "18:00", aqi: 113 }, { time: "19:00", aqi: 108 }, { time: "20:00", aqi: 104 },
+  { time: "21:00", aqi: 100 }, { time: "22:00", aqi: 97 }, { time: "23:00", aqi: 95 },
 ];
 
 // ─── UI Primitives (Preserved Wireframe Design System) ─────────────────────────
@@ -175,14 +147,9 @@ function StatusNotice({ type, message, onDismiss }) {
   );
 }
 
-const STATUS_BADGE_COLOURS = {
-  Good: { bg: "#22c55e", text: "#000000", weight: "font-normal" },
-  Moderate: { bg: "#eab308", text: "#000000", weight: "font-normal" },
-  Unhealthy: { bg: "#f97316", text: "#000000", weight: "font-semibold" },
-  "Unhealthy for Sensitive Groups": { bg: "#f97316", text: "#000000", weight: "font-semibold" },
-  "Very Unhealthy": { bg: "#ef4444", text: "#000000", weight: "font-semibold" },
-  Hazardous: { bg: "#7f1d1d", text: "#ffffff", weight: "font-bold" },
-};
+const STATUS_BADGE_COLOURS = Object.fromEntries(
+  EPA_AQI_CATEGORIES.map(({ label, bg, text, weight }) => [label, { bg, text, weight }]),
+);
 
 function StatusBadge({ status }) {
   const c = STATUS_BADGE_COLOURS[status] ?? { bg: "#e5e7eb", text: "#000000", weight: "font-normal" };
@@ -196,14 +163,14 @@ function StatusBadge({ status }) {
   );
 }
 
-function APIScaleReference() {
+function AQIScaleReference() {
   return (
     <div className="mb-3">
       <p className="text-xs font-mono font-bold text-brand-header uppercase tracking-widest mb-1">
-        Malaysian DOE API Scale — Reference
+        US EPA Air Quality Index (AQI) — Reference
       </p>
       <div className="flex flex-col sm:flex-row gap-0.5">
-        {API_SCALE.map((band) => (
+        {AQI_SCALE.map((band) => (
           <div
             key={band.label}
             className="flex-1 px-2 py-2 text-center"
@@ -404,21 +371,46 @@ function MobileNav({ page, onNavigate, onBack, canGoBack, onOpenGuide, profileSa
 function CurrentAirQuality({ onNavigate, profileSaved }) {
   const handleAdvisory = () => onNavigate(profileSaved ? "advisory" : "profile");
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [location, setLocation] = useState("Kuala Lumpur");
+  const [location, setLocation] = useState("California");
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-  // Representative criteria pollutant readings by location
-  const locData = {
-    "Kuala Lumpur": { api: 87, status: "Moderate", pm25: "24 µg/m³", pm10: "38 µg/m³", o3: "61 ppb", no2: "18 ppb", co: "0.4 ppm" },
-    "Petaling Jaya": { api: 95, status: "Moderate", pm25: "29 µg/m³", pm10: "45 µg/m³", o3: "68 ppb", no2: "22 ppb", co: "0.5 ppm" },
-    "Shah Alam": { api: 112, status: "Unhealthy", pm25: "36 µg/m³", pm10: "54 µg/m³", o3: "74 ppb", no2: "25 ppb", co: "0.6 ppm" },
-  };
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setRecords([]);
+    setLoadError("");
+    fetchHistoricalAQI(location, "2023-12-01", "2023-12-31", 100)
+      .then((result) => {
+        if (active) setRecords(result);
+      })
+      .catch((error) => {
+        if (active) setLoadError(error.message || "Unable to load EPA observations.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location]);
 
-  const current = locData[location] || locData["Kuala Lumpur"];
+  const current = records[records.length - 1];
+  const category = current ? getAQICategory(current.daily_aqi) : null;
+  const pollutants = [
+    { label: "PM2.5", value: current ? `${current.pm25} µg/m³` : "—", name: "Fine Particles", note: "EPA daily observation" },
+    { label: "PM10", value: current ? `${current.pm10} µg/m³` : "—", name: "Coarse Particles", note: "EPA daily observation" },
+    { label: "O3", value: current ? `${current.o3} ppb` : "—", name: "Ozone", note: "EPA daily observation" },
+    { label: "NO2", value: current ? `${current.no2} ppb` : "—", name: "Nitrogen Dioxide", note: "EPA daily observation" },
+    { label: "SO2", value: current ? `${current.so2} ppb` : "—", name: "Sulfur Dioxide", note: "EPA daily observation" },
+    { label: "CO", value: "Not available", name: "Carbon Monoxide", note: "Not supplied in this dataset" },
+  ];
 
   return (
     <div>
       <PageHeading title="Current Air Quality" breadcrumb="Home / Current Air Quality" />
-      <APIScaleReference />
+      <AQIScaleReference />
 
       {/* Location + Update */}
       <Card className="mb-3">
@@ -430,40 +422,43 @@ function CurrentAirQuality({ onNavigate, profileSaved }) {
               onChange={(e) => setLocation(e.target.value)}
               className="border border-gray-400 text-sm px-3 bg-white w-full md:w-48 min-h-[44px]"
             >
-              <option>Kuala Lumpur</option>
-              <option>Petaling Jaya</option>
-              <option>Shah Alam</option>
+              <option>California</option>
+              <option>Texas</option>
+              <option>Illinois</option>
+              <option>New York</option>
             </select>
           </Field>
-          <PrimaryButton className="w-full md:w-auto">Update</PrimaryButton>
+          <p className="text-xs text-black font-mono">
+            Observations from the 2021–2023 EPA benchmark dataset.
+          </p>
         </div>
       </Card>
 
-      {/* Current API Value — 1fr 2fr wireframe grid */}
+      {/* Current AQI Value — 1fr 2fr wireframe grid */}
       <div className="flex flex-col md:grid md:gap-4 md:mb-4 gap-3 mb-3" style={{ gridTemplateColumns: "1fr 2fr" }}>
         <Card className="flex flex-col items-center justify-center text-center py-6">
-          <SectionLabel>Current API Value</SectionLabel>
-          <div className="text-6xl font-bold text-black my-2">{current.api}</div>
-          <StatusBadge status={current.status} />
-          <p className="text-xs text-brand-header mt-2">{location} · Updated just now</p>
+          <SectionLabel>Latest Available AQI</SectionLabel>
+          {loading ? (
+            <p className="text-xs text-gray-500 font-mono my-5">Loading EPA observations…</p>
+          ) : current ? (
+            <>
+              <div className="text-6xl font-bold text-black my-2">{Math.round(current.daily_aqi)}</div>
+              <StatusBadge status={current.aqi_category} />
+              <p className="text-xs text-brand-header mt-2">{location} · {current.date}</p>
+            </>
+          ) : (
+            <p className="text-xs text-red-700 my-5">{loadError || "No EPA observations are available."}</p>
+          )}
         </Card>
 
         <Card>
           <SectionLabel>Health Risk Summary</SectionLabel>
           <p className="text-sm text-black mb-4 leading-relaxed">
-            Air quality is at a moderate level. Most people can carry out normal activities. Those
-            with existing respiratory or heart conditions should take care during prolonged outdoor
-            exertion.
+            {category?.guidance || "Select a benchmark state to review its latest available EPA observation."}
           </p>
           <SectionLabel>Pollutant Breakdown</SectionLabel>
-          <div className="grid grid-cols-3 md:grid-cols-5 gap-2 mt-1">
-            {[
-              { label: "PM2.5", value: current.pm25, name: "Fine Particles", note: "Safe: <25 µg/m³" },
-              { label: "PM10", value: current.pm10, name: "Coarse Particles", note: "Safe: <50 µg/m³" },
-              { label: "O3", value: current.o3, name: "Ozone", note: "Safe: <70 ppb" },
-              { label: "NO2", value: current.no2, name: "Nitrogen Dioxide", note: "Safe: <100 ppb" },
-              { label: "CO", value: current.co, name: "Carbon Monoxide", note: "Safe: <9 ppm" },
-            ].map((p) => (
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mt-1">
+            {pollutants.map((p) => (
               <div key={p.label} className="border border-gray-300 bg-gray-50 p-2 text-center">
                 <div className="text-xs font-mono text-black">{p.label}</div>
                 <div className="text-xs font-semibold text-black mt-1">{p.value}</div>
@@ -487,11 +482,11 @@ function CurrentAirQuality({ onNavigate, profileSaved }) {
                     <tr className="border-b border-gray-300">
                       <th className="text-left font-mono font-bold text-brand-header pb-1 pr-3">Code</th>
                       <th className="text-left font-mono font-bold text-brand-header pb-1 pr-3">Full Name</th>
-                      <th className="text-left font-mono font-bold text-brand-header pb-1">Safe Threshold</th>
+                      <th className="text-left font-mono font-bold text-brand-header pb-1">Dataset Detail</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {POLLUTANTS.map((p) => (
+                    {pollutants.map((p) => (
                       <tr key={p.label} className="border-b border-gray-200 last:border-0">
                         <td className="py-1 pr-3 font-mono font-semibold text-black">{p.label}</td>
                         <td className="py-1 pr-3 text-black">{p.name}</td>
@@ -501,7 +496,7 @@ function CurrentAirQuality({ onNavigate, profileSaved }) {
                   </tbody>
                 </table>
                 <p className="mt-2 text-xs text-black font-mono">
-                  Thresholds based on WHO Air Quality Guidelines (indicative only).
+                  Measurements shown are empirical values from the selected state's latest available dataset record. CO is not included in the supplied CSV.
                 </p>
               </div>
             )}
@@ -509,19 +504,22 @@ function CurrentAirQuality({ onNavigate, profileSaved }) {
         </Card>
       </div>
 
-      {/* Pure D3 24-Hour Diurnal Chart */}
+      {/* Pure D3 recent daily observations */}
       <Card className="mb-3">
-        <SectionLabel>API – Last 24 Hours</SectionLabel>
-        <div style={{ width: "100%", height: 200 }}>
-          <D3HourlyLineChart data={LAST_24H_DATA} height={200} domain={[0, 150]} />
-        </div>
+        <SectionLabel>AQI — Latest EPA Daily Observations</SectionLabel>
+        {records.length > 0 ? (
+          <D3HistoricalTimeline data={records} height={240} />
+        ) : (
+          <p className="text-xs text-gray-500 font-mono py-8 text-center">
+            {loading ? "Loading observations…" : loadError || "No observations available."}
+          </p>
+        )}
       </Card>
 
       <Card className="bg-gray-50">
         <SectionLabel>Quick Recommendation</SectionLabel>
         <p className="text-sm text-black mb-3">
-          Air quality is moderate. Most people can continue normal outdoor activities. Individuals
-          with respiratory or heart conditions should limit prolonged outdoor exertion.
+          {category?.guidance || "Review the latest available state-level AQI observation before planning outdoor activity."}
         </p>
         <PrimaryButton onClick={handleAdvisory} className="w-full md:w-auto">
           {profileSaved ? "View My Advisory →" : "Set Up Health Profile for Personalised Advice →"}
@@ -545,8 +543,17 @@ function Historical() {
   const [dTo, setDTo] = useState(to);
 
   const [historicalData, setHistoricalData] = useState([]);
-  const [monthlyBarData, setMonthlyBarData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dataError, setDataError] = useState("");
+  const invalidDateRange =
+    !from ||
+    !to ||
+    from < "2021-01-01" ||
+    from > "2023-12-31" ||
+    to < "2021-01-01" ||
+    to > "2023-12-31" ||
+    from > to;
+  const updating = loading || location !== dLocation || from !== dFrom || to !== dTo || view !== dView;
 
   // Debounced filter application
   useEffect(() => {
@@ -563,23 +570,93 @@ function Historical() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([
-      fetchHistoricalAQI(dLocation, dFrom, dTo, 1000),
-      fetchMonthlySummary(dLocation),
-    ])
-      .then(([hRes, mRes]) => {
+    setDataError("");
+    if (
+      !dFrom ||
+      !dTo ||
+      dFrom < "2021-01-01" ||
+      dFrom > "2023-12-31" ||
+      dTo < "2021-01-01" ||
+      dTo > "2023-12-31" ||
+      dFrom > dTo
+    ) {
+      setLoading(false);
+      setDataError("Select dates from January 1, 2021 through December 31, 2023, with From on or before To.");
+      setHistoricalData([]);
+      return () => {
+        active = false;
+      };
+    }
+
+    fetchHistoricalAQI(dLocation, dFrom, dTo, 5000)
+      .then((hRes) => {
         if (active) {
           setHistoricalData(hRes);
-          setMonthlyBarData(mRes);
           setLoading(false);
         }
       })
       .catch((err) => {
-        console.error("EPA dataset fetch error:", err);
-        if (active) setLoading(false);
+        if (active) {
+          setDataError(err.message || "Unable to load EPA dataset records.");
+          setHistoricalData([]);
+          setLoading(false);
+        }
       });
     return () => { active = false; };
   }, [dLocation, dFrom, dTo]);
+
+  const monthlyBarData = Object.values(
+    historicalData.reduce((months, record) => {
+      const monthNum = Number(record.date.slice(5, 7));
+      const monthName = new Date(Date.UTC(2021, monthNum - 1, 1)).toLocaleString("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      });
+      const month = months[monthNum] || {
+        month_num: monthNum,
+        month_name: monthName,
+        record_count: 0,
+        avg_aqi: 0,
+        max_aqi: 0,
+        avg_pm25: 0,
+        avg_o3: 0,
+        avg_no2: 0,
+      };
+      month.record_count += 1;
+      month.avg_aqi += Number(record.daily_aqi) || 0;
+      month.max_aqi = Math.max(month.max_aqi, Number(record.daily_aqi) || 0);
+      month.avg_pm25 += Number(record.pm25) || 0;
+      month.avg_o3 += Number(record.o3) || 0;
+      month.avg_no2 += Number(record.no2) || 0;
+      months[monthNum] = month;
+      return months;
+    }, {}),
+  )
+    .map((month) => ({
+      ...month,
+      avg_aqi: Number((month.avg_aqi / month.record_count).toFixed(1)),
+      avg_pm25: Number((month.avg_pm25 / month.record_count).toFixed(2)),
+      avg_o3: Number((month.avg_o3 / month.record_count).toFixed(2)),
+      avg_no2: Number((month.avg_no2 / month.record_count).toFixed(2)),
+    }))
+    .sort((a, b) => a.month_num - b.month_num);
+
+  const averageAqi = historicalData.length
+    ? historicalData.reduce((sum, record) => sum + Number(record.daily_aqi), 0) / historicalData.length
+    : null;
+  const peakAqi = historicalData.length
+    ? Math.max(...historicalData.map((record) => Number(record.daily_aqi)))
+    : null;
+  const exceedanceDays = new Set(
+    historicalData
+      .filter((record) => Number(record.daily_aqi) > 100)
+      .map((record) => record.date),
+  ).size;
+
+  const applyDatePreset = (startDate, endDate) => {
+    setFrom(startDate);
+    setTo(endDate);
+  };
 
   return (
     <div>
@@ -599,28 +676,53 @@ function Historical() {
               <option value="Texas">Texas</option>
               <option value="Illinois">Illinois</option>
               <option value="New York">New York</option>
+              <option value="All 4 Benchmark States (Combined)">All 4 Benchmark States (Combined)</option>
             </select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="From" hint="Format: YYYY-MM-DD">
+            <Field label="From" hint="Dataset range: 2021-01-01 to 2023-12-31">
               <input
-                type="text"
+                type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                placeholder="YYYY-MM-DD"
-                className="border border-gray-400 text-sm px-3 w-full font-mono min-h-[44px]"
+                min="2021-01-01"
+                max="2023-12-31"
+                className="border border-gray-400 text-sm px-3 w-full min-h-[44px]"
               />
             </Field>
-            <Field label="To" hint="Format: YYYY-MM-DD">
+            <Field label="To" hint="Dataset range: 2021-01-01 to 2023-12-31">
               <input
-                type="text"
+                type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                placeholder="YYYY-MM-DD"
-                className="border border-gray-400 text-sm px-3 w-full font-mono min-h-[44px]"
+                min="2021-01-01"
+                max="2023-12-31"
+                className="border border-gray-400 text-sm px-3 w-full min-h-[44px]"
               />
             </Field>
           </div>
+          <div className="flex flex-wrap gap-2" aria-label="Date range presets">
+            {[
+              ["Full 3 Years (2021–2023)", "2021-01-01", "2023-12-31"],
+              ["Year 2021", "2021-01-01", "2021-12-31"],
+              ["Year 2022", "2022-01-01", "2022-12-31"],
+              ["Year 2023", "2023-01-01", "2023-12-31"],
+            ].map(([label, startDate, endDate]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => applyDatePreset(startDate, endDate)}
+                className="border border-brand-header bg-white px-3 min-h-[36px] text-xs text-brand-header hover:bg-brand-header/10"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {invalidDateRange && (
+            <p className="text-xs text-red-600" role="alert">
+              Select dates within January 1, 2021–December 31, 2023, with From on or before To.
+            </p>
+          )}
           <div>
             <label className="block text-xs text-brand-header font-medium mb-1">View</label>
             <div className="flex border border-gray-400 overflow-hidden w-full">
@@ -646,9 +748,9 @@ function Historical() {
       {/* 3 KPI Cards */}
       <div className="flex flex-col md:grid md:grid-cols-3 gap-3 mb-3">
         {[
-          { label: "Average API", value: "74", sub: "Annual EPA average" },
-          { label: "Highest API", value: "152", sub: "Recorded peak event" },
-          { label: "Change vs Prior Year", value: "−8%", sub: "Improving trend" },
+          { label: "Average AQI", value: averageAqi === null ? "—" : averageAqi.toFixed(1), sub: "Filtered EPA records" },
+          { label: "Peak Recorded AQI", value: peakAqi === null ? "—" : peakAqi.toFixed(0), sub: "Filtered EPA records" },
+          { label: "High AQI Exceedance Days (AQI > 100)", value: String(exceedanceDays), sub: "Distinct calendar days" },
         ].map((k) => (
           <Card key={k.label} className="flex items-center justify-between md:flex-col md:text-center md:py-4">
             <div>
@@ -666,20 +768,32 @@ function Historical() {
       {/* Main Chart Slot: Pure D3 Visualizations */}
       <Card className="mb-3">
         <SectionLabel>
-          Historical API Trend — {dView.charAt(0).toUpperCase() + dView.slice(1)} View
-          {(location !== dLocation || from !== dFrom || to !== dTo || view !== dView) && (
-            <span className="text-xs font-normal text-black ml-2">updating…</span>
+          Historical AQI Trend — {dView.charAt(0).toUpperCase() + dView.slice(1)} View
+          {updating && (
+            <span className="text-xs font-normal text-brand-cta ml-2" role="status">UPDATING...</span>
           )}
         </SectionLabel>
 
-        {loading ? (
+        {dataError ? (
+          <div className="h-64 flex items-center justify-center text-xs text-red-700 font-mono" role="alert">
+            {dataError}
+          </div>
+        ) : loading ? (
           <div className="h-64 flex items-center justify-center text-xs text-gray-500 font-mono">
             Loading EPA dataset records...
           </div>
         ) : dView === "daily" ? (
-          <D3HistoricalTimeline data={historicalData} height={320} />
+          historicalData.length ? (
+            <D3HistoricalTimeline data={historicalData} height={320} />
+          ) : (
+            <p className="h-64 flex items-center justify-center text-xs text-gray-500 font-mono">No records match the selected filters.</p>
+          )
         ) : (
-          <D3MonthlyBarChart data={monthlyBarData} height={280} />
+          monthlyBarData.length ? (
+            <D3MonthlyBarChart data={monthlyBarData} height={280} />
+          ) : (
+            <p className="h-64 flex items-center justify-center text-xs text-gray-500 font-mono">No records match the selected filters.</p>
+          )
         )}
       </Card>
 
@@ -701,32 +815,34 @@ function Forecast({ onNavigate, profileSaved }) {
   return (
     <div>
       <PageHeading title="Tomorrow's Forecast" breadcrumb="Home / Tomorrow's Forecast" />
-      <APIScaleReference />
+      <AQIScaleReference />
 
       <Card className="mb-3">
         <SectionLabel>Location</SectionLabel>
         <div className="mt-2">
           <Field label="Select Location">
             <select className="border border-gray-400 text-sm px-3 bg-white w-full md:w-48 min-h-[44px]">
-              <option>Kuala Lumpur</option>
-              <option>Petaling Jaya</option>
+              <option>California</option>
+              <option>Texas</option>
+              <option>Illinois</option>
+              <option>New York</option>
             </select>
           </Field>
         </div>
       </Card>
 
-      {/* Predicted API Card */}
+      {/* Predicted AQI Card */}
       <Card className="flex flex-col items-center justify-center text-center py-6 mb-3">
-        <SectionLabel>Predicted API — Tomorrow</SectionLabel>
+        <SectionLabel>Predicted AQI — Tomorrow</SectionLabel>
         <div className="text-6xl font-bold text-black my-2">118</div>
-        <StatusBadge status="Unhealthy" />
-        <p className="text-xs text-black mt-2">Date: 4 September 2026 · Kuala Lumpur</p>
+        <StatusBadge status="Unhealthy for Sensitive Groups" />
+        <p className="text-xs text-black mt-2">Illustrative model output · Benchmark state dataset</p>
       </Card>
 
       <Card className="mb-3">
         <SectionLabel>Health Warning</SectionLabel>
         <p className="text-sm text-black leading-relaxed">
-          Tomorrow's predicted API of 118 is in the Unhealthy range. Individuals with respiratory
+          The illustrative AQI value of 118 falls in the Unhealthy for Sensitive Groups range. Individuals with respiratory
           conditions such as asthma, as well as elderly individuals and children, should avoid
           prolonged outdoor exertion. Members of the general public may also begin to experience
           effects and are advised to take precautions.
@@ -745,16 +861,15 @@ function Forecast({ onNavigate, profileSaved }) {
 
       {/* Pure D3 Hourly Curve */}
       <Card className="mb-3">
-        <SectionLabel>Hourly Predicted API — Tomorrow (4 Sep 2026)</SectionLabel>
+        <SectionLabel>Hourly Predicted AQI — Illustrative Profile</SectionLabel>
         <div style={{ width: "100%", height: 200 }}>
-          <D3HourlyLineChart data={FORECAST_HOURLY_DATA} height={200} domain={[60, 140]} />
+          <D3HourlyLineChart data={FORECAST_HOURLY_DATA} height={200} domain={[0, 500]} />
         </div>
       </Card>
 
       <Card className="bg-gray-50">
         <p className="text-xs text-black">
-          Prediction is based on historical air quality patterns and available weather forecast
-          data. Actual values may vary. Forecasts are refreshed daily.
+          The supplied backend provides historical observations but no live forecast endpoint. The chart above is illustrative and is not an EPA observation.
         </p>
       </Card>
     </div>
@@ -763,7 +878,7 @@ function Forecast({ onNavigate, profileSaved }) {
 
 // ─── PAGE 4: Health Profile (AI Powered with Exact Wireframe Layout) ──────────
 
-function HealthProfile({ onNavigate, onProfileSave, redirected, onDismissRedirect, setPredictionResult }) {
+function LegacyHealthProfile({ onNavigate, onProfileSave, redirected, onDismissRedirect, setPredictionResult }) {
   const [saved, setSaved] = useState(false);
   const [countdown, setCountdown] = useState(3);
   const [loading, setLoading] = useState(false);
@@ -1041,23 +1156,18 @@ function MyAdvisory({ onNavigate, predictionResult }) {
       .catch((err) => console.error("Error fetching population data:", err));
   }, []);
 
-  const riskLevel = predictionResult ? predictionResult.predicted_risk_level : "HIGH RISK";
-  const apiValue = predictionResult ? Math.round(predictionResult.predicted_aqi) : 118;
-  const statusBadge = predictionResult ? predictionResult.aqi_category : "Unhealthy";
+  const riskLevel = predictionResult?.predicted_risk_level || "Not evaluated";
+  const aqiValue = predictionResult ? Math.round(predictionResult.predicted_aqi) : null;
+  const statusBadge = predictionResult?.aqi_category || "Not evaluated";
   const zone = predictionResult?.exposure_zone || {
-    zone_name: "Group 2: Orange Zone (Personal Sensitivity Advisory)",
-    health_suggestion: "Elevated biological vulnerability combined with poor air quality. Reduce strenuous outdoor exercise.",
-    theme_color: "#f97316",
-    badge_bg: "#FFF7ED",
-    badge_text: "#9A3412",
+    zone_name: "Exposure Zone Not Yet Evaluated",
+    health_suggestion: "Save your health profile to view the Model 3 exposure-zone result.",
+    theme_color: "#294A70",
+    badge_bg: "#F3F4F6",
+    badge_text: "#294A70",
   };
 
-  const recommendations = predictionResult?.recommendations || [
-    "Avoid outdoor sports or strenuous workouts; shift exercise to an indoor environment.",
-    "Keep quick-relief asthma medication (inhaler) readily accessible throughout the day.",
-    "Wear a well-fitted N95/P2 respirator mask if outdoor exposure is unavoidable.",
-    "Keep windows closed and run an indoor air purifier, especially during peak afternoon hours.",
-  ];
+  const recommendations = predictionResult?.recommendations || [];
 
   return (
     <div>
@@ -1075,10 +1185,10 @@ function MyAdvisory({ onNavigate, predictionResult }) {
           </p>
         </Card>
         <Card className="flex flex-col items-center justify-center text-center py-5">
-          <SectionLabel>Tomorrow's Predicted API</SectionLabel>
-          <div className="text-3xl font-bold text-black my-2">{apiValue}</div>
+          <SectionLabel>Predicted AQI</SectionLabel>
+          <div className="text-3xl font-bold text-black my-2">{aqiValue ?? "—"}</div>
           <StatusBadge status={statusBadge} />
-          <p className="text-xs text-black mt-1">Model 2 Continuous AI Regressor Projection</p>
+          <p className="text-xs text-black mt-1">Model 2 Continuous AQI Regressor</p>
         </Card>
       </div>
 
@@ -1109,13 +1219,13 @@ function MyAdvisory({ onNavigate, predictionResult }) {
       <Card className="mb-3">
         <div className="flex items-center justify-between mb-2">
           <SectionLabel>Multi-Modal Risk Matrix (CDC Population Distribution)</SectionLabel>
-          <span className="text-xs font-mono text-red-600 font-bold">★ Pulsing Marker = Your Position</span>
+          <span className="text-xs font-mono text-red-600 font-bold">★ YOUR POSITION</span>
         </div>
         <D3RiskMatrixScatter
           data={populationData}
           userPoint={{
-            p_hat: predictionResult?.calibrated_vulnerability ?? 0.43,
-            aqi: predictionResult?.predicted_aqi ?? 118,
+            p_hat: predictionResult?.calibrated_vulnerability,
+            aqi: predictionResult?.predicted_aqi,
           }}
           height={320}
         />
@@ -1125,26 +1235,38 @@ function MyAdvisory({ onNavigate, predictionResult }) {
       {predictionResult && (
         <Card className="mb-3 bg-gray-50">
           <SectionLabel>Berkeley Earth Cigarette Equivalence & WHO AQHI</SectionLabel>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 mt-2 text-center">
             <div className="bg-white p-2.5 border border-gray-200">
-              <span className="text-[11px] text-gray-500">Involuntary Inhalation</span>
+              <span className="text-[11px] text-gray-500">Berkeley Earth Cigarette Equivalent</span>
               <div className="text-xl font-bold text-brand-header">
                 ~{predictionResult.cigarette_equivalent.base_cigs_day} cigs/day
               </div>
             </div>
             <div className="bg-white p-2.5 border border-gray-200">
-              <span className="text-[11px] text-gray-500">Effective Biological Load</span>
+              <span className="text-[11px] text-gray-500">
+                {predictionResult.cigarette_equivalent.is_smoker ? "Smoker-adjusted" : "Non-smoker"} equivalent
+              </span>
               <div className="text-xl font-bold text-brand-cta">
                 ~{predictionResult.cigarette_equivalent.effective_cigs_day} cigs/day
               </div>
             </div>
             <div className="bg-white p-2.5 border border-gray-200">
-              <span className="text-[11px] text-gray-500">WHO AQHI Score</span>
+              <span className="text-[11px] text-gray-500">WHO AQHI (2021)</span>
               <div className="text-xl font-bold text-brand-secondary">
                 {predictionResult.who_aqhi.official_aqhi} / 10
               </div>
             </div>
+            <div className="bg-white p-2.5 border border-gray-200">
+              <span className="text-[11px] text-gray-500">Excess Mortality</span>
+              <div className="text-xl font-bold text-brand-header">
+                {predictionResult.who_aqhi.excess_mortality_pct.toFixed(1)}%
+              </div>
+            </div>
           </div>
+          <p className="text-xs text-gray-600 mt-2">
+            Annual estimate: {predictionResult.cigarette_equivalent.annual_packs} packs · Tobacco smoker status:{" "}
+            {predictionResult.cigarette_equivalent.is_smoker ? "Active smoker" : "Non-smoker"}
+          </p>
           <p className="text-xs text-gray-700 mt-2 leading-relaxed">
             {predictionResult.cigarette_equivalent.synergistic_alert}
           </p>
@@ -1179,7 +1301,9 @@ function MyAdvisory({ onNavigate, predictionResult }) {
             },
             {
               label: "Forecast",
-              text: `Predicted API of ${apiValue} places ambient atmospheric conditions in the ${statusBadge} range.`,
+              text: predictionResult
+                ? `Predicted AQI of ${aqiValue} places ambient conditions in the ${statusBadge} range.`
+                : "No model prediction is available yet.",
             },
             {
               label: "Planned Activity",
@@ -1246,7 +1370,7 @@ export default function App() {
         <div className="max-w-5xl mx-auto flex items-stretch gap-4">
           <div className="flex items-center gap-3 py-3 flex-shrink-0">
             <div className="w-8 h-8 border-2 border-white/40 bg-white/20 flex items-center justify-center text-xs font-mono text-white flex-shrink-0">
-              API
+              AQI
             </div>
             <h1 className="text-sm md:text-base font-heading font-semibold text-white tracking-tight leading-tight">
               Personal Health Advisory System
@@ -1294,9 +1418,13 @@ export default function App() {
           <Forecast onNavigate={handleNavClick} profileSaved={profileSaved} />
         )}
         {page === "profile" && (
-          <HealthProfile
+          <HealthProfileForm
             onNavigate={navigateTo}
             onProfileSave={() => setProfileSaved(true)}
+            onProfileReset={() => {
+              setProfileSaved(false);
+              setPredictionResult(null);
+            }}
             redirected={redirectedToProfile}
             onDismissRedirect={() => setRedirectedToProfile(false)}
             setPredictionResult={setPredictionResult}

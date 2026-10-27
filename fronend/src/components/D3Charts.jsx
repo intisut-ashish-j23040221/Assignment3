@@ -51,9 +51,8 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
             .range([0, innerWidth]);
 
         const y = d3.scaleLinear()
-            .domain([0, Math.max(160, d3.max(parsedData, d => d.daily_aqi) * 1.15)])
-            .range([innerHeight, 0])
-            .nice();
+            .domain([0, 500])
+            .range([innerHeight, 0]);
 
         const x2 = d3.scaleTime()
             .domain(x.domain())
@@ -73,10 +72,12 @@ export function D3HistoricalTimeline({ data = [], height = 340 }) {
 
         // EPA Threshold Background Zones in main chart
         const epaBands = [
-            { y0: 0, y1: 50, color: '#22c55e', opacity: 0.08, label: 'Good' },
-            { y0: 50, y1: 100, color: '#eab308', opacity: 0.08, label: 'Moderate' },
-            { y0: 100, y1: 150, color: '#f97316', opacity: 0.09, label: 'Unhealthy for Sensitive' },
-            { y0: 150, y1: 300, color: '#ef4444', opacity: 0.10, label: 'Unhealthy' }
+            { y0: 0, y1: 50, color: '#00E400', opacity: 0.08, label: 'Good' },
+            { y0: 50, y1: 100, color: '#FFFF00', opacity: 0.08, label: 'Moderate' },
+            { y0: 100, y1: 150, color: '#FF7E00', opacity: 0.09, label: 'Unhealthy for Sensitive Groups' },
+            { y0: 150, y1: 200, color: '#FF0000', opacity: 0.08, label: 'Unhealthy' },
+            { y0: 200, y1: 300, color: '#8F3F97', opacity: 0.08, label: 'Very Unhealthy' },
+            { y0: 300, y1: 500, color: '#7E0023', opacity: 0.08, label: 'Hazardous' }
         ];
 
         epaBands.forEach(band => {
@@ -445,7 +446,7 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
 
         // Scales
         const x = d3.scaleLinear().domain([0, 1.0]).range([0, innerWidth]);
-        const y = d3.scaleLinear().domain([0, 220]).range([innerHeight, 0]).nice();
+        const y = d3.scaleLinear().domain([0, 500]).range([innerHeight, 0]);
 
         const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
@@ -583,7 +584,7 @@ export function D3RiskMatrixScatter({ data = [], userPoint = null, height = 340 
 // CHART 4: Pure D3 Dual Radial Gauge & WHO AQHI Donut Chart
 // ==============================================================================
 
-export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 300, size = 260 }) {
+export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260 }) {
     const svgRef = useRef(null);
 
     useEffect(() => {
@@ -699,7 +700,7 @@ export function D3RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 300, size = 260
 // CHART 5: Pure D3 Hourly Diurnal Line Chart (Page 1 & Page 3 wireframe slots)
 // ==============================================================================
 
-export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }) {
+export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 500] }) {
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -744,7 +745,7 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }
             g.append('line')
                 .attr('x1', 0).attr('x2', innerWidth)
                 .attr('y1', y(50)).attr('y2', y(50))
-                .attr('stroke', '#eab308')
+                .attr('stroke', '#FFFF00')
                 .attr('stroke-dasharray', '4 3')
                 .attr('stroke-width', 1.5);
             g.append('text')
@@ -752,7 +753,7 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }
                 .attr('text-anchor', 'end')
                 .attr('font-size', '9px')
                 .attr('fill', '#92400e')
-                .text('50 — Moderate');
+                .text('50 — Good / Moderate');
         }
 
         // Reference line at y=100 (Unhealthy)
@@ -760,7 +761,7 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }
             g.append('line')
                 .attr('x1', 0).attr('x2', innerWidth)
                 .attr('y1', y(100)).attr('y2', y(100))
-                .attr('stroke', '#f97316')
+                .attr('stroke', '#FF7E00')
                 .attr('stroke-dasharray', '4 3')
                 .attr('stroke-width', 1.5);
             g.append('text')
@@ -768,13 +769,13 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }
                 .attr('text-anchor', 'end')
                 .attr('font-size', '9px')
                 .attr('fill', '#c2410c')
-                .text('100 — Unhealthy');
+                .text('100 — Moderate / USG');
         }
 
         // Line generator
         const line = d3.line()
             .x(d => x(d.time))
-            .y(d => y(d.api))
+            .y(d => y(d.aqi))
             .curve(d3.curveMonotoneX);
 
         g.append('path')
@@ -829,7 +830,7 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }
             if (!d) return;
 
             const posX = x(d.time);
-            const posY = y(d.api);
+            const posY = y(d.aqi);
 
             hoverDot.attr('cx', posX).attr('cy', posY).style('opacity', 1);
 
@@ -837,7 +838,7 @@ export function D3HourlyLineChart({ data = [], height = 200, domain = [0, 150] }
                 .style('opacity', 1)
                 .html(`
                     <div class="font-mono text-brand-header text-[11px] mb-0.5">${d.time}</div>
-                    <div class="font-semibold text-brand-header text-xs">API: ${d.api}</div>
+                    <div class="font-semibold text-brand-header text-xs">AQI: ${d.aqi}</div>
                 `)
                 .style('left', `${event.pageX + 12}px`)
                 .style('top', `${event.pageY - 30}px`);
