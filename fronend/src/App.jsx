@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import HealthProfileForm from "./components/HealthProfile";
 import Header from "./components/Header";
 import OnboardingModal from "./components/OnboardingModal";
+import PageGuideTour from "./components/PageGuideTour";
 import CurrentAirQuality from "./pages/CurrentAirQuality";
 import Historical from "./pages/Historical";
 import Forecast from "./pages/Forecast";
@@ -41,27 +42,34 @@ const ONBOARDING_STEPS = [
     body: "Enter your age, medical condition, and planned activities on the Health Profile page. The system will use this information to generate personalised air-quality recommendations on the My Advisory page.",
     page: "Health Profile",
   },
+  {
+    step: 5,
+    title: "Page Guide & Interactive Feature Tours",
+    body: "Need help exploring a specific page? Look for the blue 'Page Guide' (?) button at the top of any page to trigger an interactive walkthrough highlighting that section's key filters, charts, and tables.",
+    page: "Any page",
+  },
 ];
 
 const PAGE_TOUR_STEPS = {
   "air-quality": [
-    { step: 1, title: "Location & AQI Reading", body: "Choose a benchmark state and read its latest available daily AQI observation alongside the EPA severity category.", page: "Current Air Quality" },
-    { step: 2, title: "Pollutant Sub-Index Donut", body: "Expand the AQI calculation methodology to compare supported pollutant sub-indices. Ozone values are converted from ppb to ppm before calculation; the center label identifies the highest available sub-index. Slice sizes are relative and do not add up to the composite AQI.", page: "Current Air Quality" },
-    { step: 3, title: "Health Guidance", body: "Use the AQI category guidance to understand the potential impacts for sensitive groups and the general population. This is general EPA-category guidance, not a personal clinical risk score.", page: "Current Air Quality" },
+    { step: 1, title: "Benchmark State Selector", body: "Choose one of the benchmark states to load its latest available EPA observation.", page: "Current Air Quality", target: '[data-tour="aqi-filters"]', placement: "bottom" },
+    { step: 2, title: "AQI Gauge", body: "Read the daily AQI value and its EPA severity category to understand the current air-quality band.", page: "Current Air Quality", target: '[data-tour="aqi-gauge"]', placement: "right" },
+    { step: 3, title: "Pollutant Sub-Index Breakdown", body: "Expand the AQI methodology section to compare available pollutant sub-indices. Ozone is converted from ppb to ppm; the highest sub-index identifies the primary driver.", page: "Current Air Quality", target: '[data-tour="methodology-section"]', placement: "top" },
+    { step: 4, title: "CDC Health Guidance", body: "Review the general health guidance associated with the observed AQI category. It is not a personal clinical risk score.", page: "Current Air Quality", target: '[data-tour="cdc-advisory"]', placement: "left" },
   ],
   historical: [
-    { step: 1, title: "Date & Benchmark Controls", body: "Choose a benchmark state and date range to filter the historical EPA observations. The Monthly view remains available alongside the daily calendar.", page: "Historical" },
-    { step: 2, title: "Full-Width Daily Heatmap", body: "The responsive calendar lays dates out across week columns and weekdays. For dates with multiple state records, the cell color represents the peak AQI; lightly outlined empty cells indicate dates without a reading.", page: "Historical" },
-    { step: 3, title: "Interactive Table Synchronization", body: "Click a populated calendar cell, or focus it and press Enter or Space, to highlight that date and scroll to its matching records in the table below.", page: "Historical" },
+    { step: 1, title: "Date & Benchmark Controls", body: "Choose benchmark states and a date range to filter the 2021–2023 EPA observations.", page: "Historical", target: '[data-tour="historical-filters"]', placement: "bottom" },
+    { step: 2, title: "Daily AQI Heatmap", body: "The responsive calendar shows daily readings; combined-state dates use the maximum AQI and missing dates remain empty.", page: "Historical", target: '[data-tour="daily-heatmap"]', placement: "top" },
+    { step: 3, title: "Synchronized Historical Table", body: "Click a calendar date, or focus a cell and press Enter or Space, to filter the records below to that date.", page: "Historical", target: '[data-tour="historical-table"]', placement: "top" },
   ],
   forecast: [
-    { step: 1, title: "Illustrative Hourly AQI Trend", body: "Read the line chart as an illustrative 24-hour AQI profile against the 0–500 scale. The app does not currently provide live forecasts, adjustable forecast horizons, or confidence intervals.", page: "Tomorrow's Forecast" },
+    { step: 1, title: "Illustrative Hourly AQI Trend", body: "Read the line chart as an illustrative 24-hour AQI profile against the 0–500 scale. The app does not currently provide live forecasts or confidence intervals.", page: "Tomorrow's Forecast", target: '[data-tour="forecast-plot"]', placement: "top" },
   ],
   profile: [
-    { step: 1, title: "Personal Sensitivity Profile", body: "Configure age, BMI, respiratory and cardiovascular conditions, tobacco status, and exposure inputs. Saving the profile submits these values for a tailored prediction and advisory.", page: "Health Profile" },
+    { step: 1, title: "Personal Sensitivity Profile", body: "Configure age, BMI, respiratory and cardiovascular conditions, tobacco status, and exposure inputs. Saving the profile submits these values for a tailored prediction and advisory.", page: "Health Profile", target: '[data-tour="sensitivity-form"]', placement: "top" },
   ],
   advisory: [
-    { step: 1, title: "Personalised Risk & Advisory", body: "Review the evaluated sensitivity, predicted AQI, exposure zone, and recommendations. These results use the saved profile and available model outputs; they are advisory information, not a clinical diagnosis.", page: "My Advisory" },
+    { step: 1, title: "Personal Sensitivity Profile", body: "Review and update age, BMI, respiratory and cardiovascular conditions, tobacco status, and exposure inputs to tailor your advisory.", page: "Health Profile", target: '[data-tour="sensitivity-form"]', placement: "top" },
   ],
 };
 
@@ -182,6 +190,7 @@ export default function App() {
   const [page, setPage] = useState("air-quality");
   const [pageHistory, setPageHistory] = useState([]);
   const [onboarding, setOnboarding] = useState(null);
+  const [pageGuide, setPageGuide] = useState(null);
   const [profileSaved, setProfileSaved] = useState(false);
   const [redirectedToProfile, setRedirectedToProfile] = useState(false);
   const [predictionResult, setPredictionResult] = useState(null);
@@ -197,11 +206,13 @@ export default function App() {
   }, []);
 
   const navigateTo = (id) => {
+    setPageGuide(null);
     setPageHistory((h) => [...h, page]);
     setPage(id);
   };
 
   const handleNavClick = (id) => {
+    setPageGuide(null);
     if (id === "advisory" && !profileSaved) {
       setRedirectedToProfile(true);
       navigateTo("profile");
@@ -211,6 +222,7 @@ export default function App() {
   };
 
   const handleBack = () => {
+    setPageGuide(null);
     setPageHistory((h) => {
       const prev = h[h.length - 1];
       if (prev !== undefined) setPage(prev);
@@ -229,30 +241,44 @@ export default function App() {
     setOnboarding(null);
   };
 
-  const openGlobalTour = () => setOnboarding({ mode: "global" });
-  const openPageTour = (activePage) => setOnboarding({ mode: "page-specific", activePage });
-  const tourSteps = onboarding?.mode === "global"
-    ? ONBOARDING_STEPS
-    : PAGE_TOUR_STEPS[onboarding?.activePage] || [];
+  const openGlobalTour = () => {
+    setPageGuide(null);
+    setOnboarding({ mode: "global" });
+  };
+  const openPageTour = (activePage) => {
+    if (activePage === "advisory") {
+      setPageHistory((history) => [...history, page]);
+      setPage("profile");
+    }
+    setPageGuide({ activePage });
+  };
 
   return (
     <div className="min-h-full flex flex-col bg-white font-body">
       {onboarding && (
         <OnboardingModal
-          key={`${onboarding.mode}-${onboarding.activePage || "overview"}`}
-          mode={onboarding.mode}
-          activePage={onboarding.activePage}
-          steps={tourSteps}
+          key="global-overview"
+          mode="global"
+          steps={ONBOARDING_STEPS}
           onClose={closeOnboarding}
+        />
+      )}
+      {pageGuide && (
+        <PageGuideTour
+          key={pageGuide.activePage}
+          steps={PAGE_TOUR_STEPS[pageGuide.activePage] || []}
+          onClose={() => setPageGuide(null)}
         />
       )}
 
       <Header
         activeTab={page}
         onNavigate={handleNavClick}
-        onHome={() => setPage("air-quality")}
+        onHome={() => {
+          setPageGuide(null);
+          setPage("air-quality");
+        }}
         profileSaved={profileSaved}
-        onOpenTour={openGlobalTour}
       />
 
       {/* Mobile Nav */}

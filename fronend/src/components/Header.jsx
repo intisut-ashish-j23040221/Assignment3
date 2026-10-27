@@ -1,6 +1,6 @@
 import React from "react";
 
-export default function Header({ activeTab, onNavigate, onHome, profileSaved, onOpenTour }) {
+export default function Header({ activeTab, onNavigate, onHome, profileSaved }) {
   const navItems = [
     { id: "air-quality", label: "Current Air Quality" },
     { id: "historical", label: "Historical" },
@@ -44,13 +44,6 @@ export default function Header({ activeTab, onNavigate, onHome, profileSaved, on
               )}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={onOpenTour}
-            className="min-h-[44px] self-center px-3 text-xs text-white underline hover:bg-white/10"
-          >
-            ? Help / Take Tour
-          </button>
         </nav>
       </div>
     </header>

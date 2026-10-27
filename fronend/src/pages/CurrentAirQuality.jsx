@@ -83,7 +83,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
       <AQIScaleReference />
 
       {/* Location + Update */}
-      <Card className="mb-3">
+      <Card className="mb-3" data-tour="aqi-filters">
         <SectionLabel>Location</SectionLabel>
         <div className="flex flex-col gap-3 mt-2 md:flex-row md:items-end">
           <Field label="Select Location">
@@ -106,7 +106,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
 
       {/* Current AQI Value — 1fr 2fr wireframe grid */}
       <div className="flex flex-col md:grid md:gap-4 md:mb-4 gap-3 mb-3" style={{ gridTemplateColumns: "1fr 2fr" }}>
-        <Card className="flex flex-col items-center justify-center text-center py-6">
+        <Card className="flex flex-col items-center justify-center text-center py-6" data-tour="aqi-gauge">
           <SectionLabel>Latest Available AQI</SectionLabel>
           {loading ? (
             <p className="text-xs text-gray-500 font-mono my-5">Loading EPA observations…</p>
@@ -123,7 +123,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
 
         <Card>
           <SectionLabel>Health Risk Summary</SectionLabel>
-          <p className="text-sm text-black mb-4 leading-relaxed">
+          <p className="text-sm text-black mb-4 leading-relaxed" data-tour="cdc-advisory">
             {category?.guidance || "Select a benchmark state to review its latest available EPA observation."}
           </p>
           <SectionLabel>Pollutant Breakdown</SectionLabel>
@@ -135,7 +135,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
               </div>
             ))}
           </div>
-          <div className="mt-4 border-t border-gray-200 pt-3">
+          <div className="mt-4 border-t border-gray-200 pt-3" data-tour="methodology-section">
             <button
               type="button"
               onClick={() => setMethodologyOpen((open) => !open)}
@@ -146,12 +146,20 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
             </button>
             {methodologyOpen && (
               <div className="mt-2 border border-dashed border-gray-300 bg-gray-50 p-3">
-                <p className="text-sm leading-relaxed text-black">
-                  Each available pollutant concentration is converted to a 0–500 AQI sub-index using the pollutant-specific EPA breakpoint equations. Pollutant measurements use different units and breakpoints, so the donut compares their sub-index scores rather than adding raw concentrations.
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-black">
-                  <strong>Official EPA composite rule: Composite AQI = Max(Sub-Indices).</strong> The overall daily AQI is determined by the single highest valid sub-index—the primary driving pollutant—not by the sum of pollutant scores. Ozone concentration is converted from ppb to ppm before its sub-index calculation.
-                </p>
+                <ol className="mb-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-black">
+                  <li>
+                    <strong>Convert pollutant concentrations:</strong> Each available pollutant concentration is converted into an AQI sub-index from 0 to 500 using the EPA breakpoint equations.
+                  </li>
+                  <li>
+                    <strong>Convert ozone units:</strong> Ozone (O₃) concentration is converted from ppb to ppm before its AQI sub-index is calculated.
+                  </li>
+                  <li>
+                    <strong>Compare pollutant scores:</strong> The donut compares the AQI sub-index scores of available pollutants. Because each pollutant uses different units and breakpoints, compare AQI scores rather than adding raw concentrations.
+                  </li>
+                  <li>
+                    <strong>Determine the overall daily AQI:</strong> The EPA rule is <strong>Composite AQI = max(Sub-Indices)</strong>. The overall daily AQI is the highest valid pollutant sub-index, not the sum of all pollutant scores; that pollutant is the primary driver.
+                  </li>
+                </ol>
                 <SectionLabel>Pollutant AQI Sub-Index Breakdown</SectionLabel>
                 <D3PollutantBreakdownDonut data={pollutantSubIndices} height={280} />
                 {pollutantSubIndices.length > 0 && (

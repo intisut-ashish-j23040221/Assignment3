@@ -57,7 +57,7 @@ export default function Forecast({ onNavigate, profileSaved, hourlyData, onOpenP
       </Card>
 
       {/* Pure D3 Hourly Curve */}
-      <Card className="mb-3">
+      <Card className="mb-3" data-tour="forecast-plot">
         <SectionLabel>Hourly Predicted AQI — Illustrative Profile</SectionLabel>
         <div style={{ width: "100%", height: 200 }}>
           <D3HourlyLineChart data={hourlyData} height={200} domain={[0, 500]} />

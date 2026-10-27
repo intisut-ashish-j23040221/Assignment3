@@ -1,9 +1,9 @@
 import React from "react";
 import { EPA_AQI_CATEGORIES } from "../utils/aqi";
 
-export function Card({ children, className = "" }) {
+export function Card({ children, className = "", ...props }) {
   return (
-    <div className={`border border-gray-300 bg-white p-4 ${className}`}>
+    <div className={`border border-gray-300 bg-white p-4 ${className}`} {...props}>
       {children}
     </div>
   );
@@ -35,9 +35,12 @@ export function PageGuideButton({ onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="min-h-[36px] flex-shrink-0 border border-brand-secondary bg-white px-3 text-xs text-brand-secondary hover:bg-brand-secondary/10"
+      className="inline-flex min-h-[36px] flex-shrink-0 items-center gap-2 rounded-full border border-brand-secondary bg-brand-secondary px-3 text-xs font-medium text-white hover:bg-brand-header focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-secondary"
     >
-      Page Guide
+      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/80 font-bold" aria-hidden="true">
+        ?
+      </span>
+      <span>Page Guide</span>
     </button>
   );
 }

@@ -1,6 +1,7 @@
 // frontend/src/components/HealthProfile.jsx
 import React, { useState, useEffect } from "react";
 import { submitPredictionRequest, saveUserProfile } from "../api/client";
+import { PageGuideButton } from "./ui";
 
 // Nielsen H4 & Brand tokens:
 // Primary CTA: Bright Orange (#F4A022) with black text
@@ -223,15 +224,7 @@ export default function HealthProfile({
           <p className="mb-1 truncate text-xs font-mono text-black">Home / Health Profile</p>
           <h2 className="text-lg font-heading font-semibold text-[#294A70]">Health Profile</h2>
         </div>
-        {onOpenPageGuide && (
-          <button
-            type="button"
-            onClick={onOpenPageGuide}
-            className="min-h-[36px] flex-shrink-0 border border-[#2E4A9B] bg-white px-3 text-xs text-[#2E4A9B] hover:bg-[#2E4A9B]/10"
-          >
-            Page Guide
-          </button>
-        )}
+        <PageGuideButton onClick={onOpenPageGuide} />
       </div>
 
       {redirected && (
@@ -280,7 +273,7 @@ export default function HealthProfile({
       </Card>
 
       {/* Fieldsets - Preserving Exact Wireframe Structure */}
-      <Card>
+      <Card data-tour="sensitivity-form">
         <div className="flex flex-col gap-6">
 
           {/* Group 1: Personal Demographics (CDC NHIS Survey Bounds) */}

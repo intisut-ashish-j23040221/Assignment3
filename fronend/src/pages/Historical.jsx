@@ -235,6 +235,11 @@ export default function Historical({ onOpenPageGuide }) {
     setTo(endDate);
   };
 
+  const openPageGuide = () => {
+    setView("daily");
+    onOpenPageGuide?.();
+  };
+
   const focusTableForDate = (date) => {
     setSelectedHeatmapDate(date);
   };
@@ -244,11 +249,11 @@ export default function Historical({ onOpenPageGuide }) {
       <PageHeading
         title="Historical Air Quality"
         breadcrumb="Home / Historical"
-        action={<PageGuideButton onClick={onOpenPageGuide} />}
+        action={<PageGuideButton onClick={openPageGuide} />}
       />
 
       {/* Filter Card */}
-      <Card className="mb-3">
+      <Card className="mb-3" data-tour="historical-filters">
         <SectionLabel>Filters</SectionLabel>
         <div className="flex flex-col gap-3 mt-2">
           <Field label="Location / Benchmark State">
@@ -393,20 +398,22 @@ export default function Historical({ onOpenPageGuide }) {
             {hourlyRecords.length ? (
               <D3HourlyExposureHeatmap data={hourlyRecords} height={260} />
             ) : dailyRecords.length ? (
-              <D3DailyCalendarHeatmap
-                data={dailyRecords}
-                height={320}
-                startDate={dFrom}
-                endDate={dTo}
-                selectedDate={selectedHeatmapDate}
-                onSelectDate={focusTableForDate}
-              />
+              <div data-tour="daily-heatmap">
+                <D3DailyCalendarHeatmap
+                  data={dailyRecords}
+                  height={320}
+                  startDate={dFrom}
+                  endDate={dTo}
+                  selectedDate={selectedHeatmapDate}
+                  onSelectDate={focusTableForDate}
+                />
+              </div>
             ) : (
               <p className="flex h-48 items-center justify-center text-xs text-gray-500 font-mono">
                 No daily observations match the selected filters.
               </p>
             )}
-            <section ref={dailyTableRef} className="mt-5 scroll-mt-4">
+            <section ref={dailyTableRef} className="mt-5 scroll-mt-4" data-tour="historical-table">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3
                   ref={dailyTableHeadingRef}
