@@ -1,6 +1,7 @@
 // frontend/src/components/D3Charts.jsx
 import React, { useRef, useEffect, useId, useState } from 'react';
 import * as d3 from 'd3';
+import { EPA_AQI_CATEGORIES, getAQICategory } from '../utils/aqi';
 
 function useContainerWidth(containerRef) {
     const [width, setWidth] = useState(0);
@@ -286,14 +287,13 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('transform', `translate(${margin2.left},${margin2.top})`);
 
         // EPA Threshold Background Zones in main chart
-        const epaBands = [
-            { y0: 0, y1: 50, color: '#00E400', opacity: 0.08, label: 'Good' },
-            { y0: 50, y1: 100, color: '#FFFF00', opacity: 0.08, label: 'Moderate' },
-            { y0: 100, y1: 150, color: '#FF7E00', opacity: 0.09, label: 'Unhealthy for Sensitive Groups' },
-            { y0: 150, y1: 200, color: '#FF0000', opacity: 0.08, label: 'Unhealthy' },
-            { y0: 200, y1: 300, color: '#8F3F97', opacity: 0.08, label: 'Very Unhealthy' },
-            { y0: 300, y1: 500, color: '#7E0023', opacity: 0.08, label: 'Hazardous' }
-        ];
+        const epaBands = EPA_AQI_CATEGORIES.map(category => ({
+            y0: category.min,
+            y1: category.max,
+            color: category.bg,
+            opacity: 0.08,
+            label: category.label,
+        }));
 
         epaBands.forEach(band => {
             const yBottom = Math.max(0, y(band.y0));
@@ -502,7 +502,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                         </div>
                         <div class="flex items-center justify-between gap-4 text-xs">
                             <span class="text-gray-600">Daily AQI:</span>
-                            <span class="font-bold text-brand-header">${d.daily_aqi} (${d.aqi_category})</span>
+                            <span style="background:${getAQICategory(d.daily_aqi).color};color:${getAQICategory(d.daily_aqi).text}" class="px-1 font-bold">${d.daily_aqi} (${getAQICategory(d.daily_aqi).label})</span>
                         </div>
                         <div class="text-[11px] text-gray-500 mt-1 flex justify-between">
                             <span>PM2.5: ${d.pm25} µg/m³</span>
@@ -528,7 +528,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('cx', d => x(d.parsedDate))
             .attr('cy', d => y(d.daily_aqi))
             .attr('r', d => selectedKey === `${d.date}-${d.state}` ? 5 : 3)
-            .attr('fill', '#294A70')
+            .attr('fill', d => getAQICategory(d.daily_aqi).color)
             .attr('opacity', d => selectedKey === null || selectedKey === `${d.date}-${d.state}` ? 1 : 0.25)
             .attr('clip-path', `url(#${clipId})`)
             .attr('tabindex', 0)
@@ -541,7 +541,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                     containerRef.current,
                     event,
                     `<div class="font-bold text-gray-900 text-xs">${d.date} (${d.state})</div>
-                    <div class="text-xs text-brand-header">Daily AQI: ${d.daily_aqi} (${d.aqi_category})</div>
+                    <div class="px-1 text-xs font-semibold" style="background:${getAQICategory(d.daily_aqi).color};color:${getAQICategory(d.daily_aqi).text}">Daily AQI: ${d.daily_aqi} (${getAQICategory(d.daily_aqi).label})</div>
                     <div class="text-[11px] text-gray-600">PM2.5: ${d.pm25} µg/m³ · O3: ${d.o3} ppb</div>`,
                     40,
                 );
@@ -806,8 +806,6 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
         g.append('text').attr('transform', 'rotate(-90)').attr('x', -innerHeight / 2).attr('y', -35).attr('text-anchor', 'middle').attr('font-size', '11px').attr('fill', '#374151').text('Predicted Daily AQI Exposure');
 
         // Color mapper for clusters
-        const zoneColors = ['#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
-
         plot.append('rect')
             .attr('class', 'zoom-surface')
             .attr('width', innerWidth)
@@ -824,7 +822,7 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
             .attr('cx', d => x(d.p_hat))
             .attr('cy', d => y(d.simulated_aqi))
             .attr('r', d => selectedKey === String(d.id) ? 6 : 3.5)
-            .attr('fill', d => zoneColors[d.zone_id % 4])
+            .attr('fill', d => getAQICategory(d.simulated_aqi).color)
             .attr('opacity', d => selectedKey === null || selectedKey === String(d.id) ? 0.65 : 0.25)
             .attr('tabindex', 0)
             .attr('role', 'button')
@@ -833,7 +831,7 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
             .on('mousemove focus', function (event, d) {
                 d3.select(this).attr('r', 6).attr('opacity', 1);
                 showTooltip(tooltip, containerRef.current, event, `
-                        <div class="font-bold text-xs text-gray-900">${d.zone_name}</div>
+                        <div class="px-1 font-bold text-xs" style="background:${getAQICategory(d.simulated_aqi).color};color:${getAQICategory(d.simulated_aqi).text}">${getAQICategory(d.simulated_aqi).label} · ${d.zone_name}</div>
                         <div class="text-xs text-gray-600">Age: ${d.age} · Asthma: ${d.has_asthma ? 'Yes' : 'No'} · Smoker: ${d.is_smoker ? 'Yes' : 'No'}</div>
                         <div class="text-xs font-mono mt-1 text-brand-header">p_hat: ${d.p_hat} | AQI: ${d.simulated_aqi}</div>
                     `, 35);
@@ -868,7 +866,7 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
                 .attr('cy', userY)
                 .attr('r', 8)
                 .attr('fill', 'none')
-                .attr('stroke', '#dc2626')
+                .attr('stroke', getAQICategory(userPoint.aqi).color)
                 .attr('stroke-width', 2);
 
             function repeatPulse() {
@@ -890,7 +888,7 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
                 .attr('cx', userX)
                 .attr('cy', userY)
                 .attr('r', 7)
-                .attr('fill', '#dc2626')
+                .attr('fill', getAQICategory(userPoint.aqi).color)
                 .attr('stroke', '#ffffff')
                 .attr('stroke-width', 2.5);
 
@@ -1016,10 +1014,8 @@ function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selecte
         const targetAngle = angleScale(safeAqi);
 
         // Determine gauge color according to EPA levels
-        let gaugeColor = '#22c55e';
-        if (safeAqi > 150) gaugeColor = '#ef4444';
-        else if (safeAqi > 100) gaugeColor = '#f97316';
-        else if (safeAqi > 50) gaugeColor = '#eab308';
+        const gaugeCategory = getAQICategory(safeAqi);
+        const gaugeColor = gaugeCategory.color;
 
         const arcFill = d3.arc()
             .innerRadius(radius - 18)
@@ -1042,7 +1038,7 @@ function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selecte
                     tooltip,
                     containerRef.current,
                     event,
-                    `<div class="font-semibold text-brand-header">Composite AQI: ${Math.round(safeAqi)}</div>
+                    `                    <div class="px-1 font-semibold" style="background:${gaugeCategory.color};color:${gaugeCategory.text}">${gaugeCategory.label} · AQI ${Math.round(safeAqi)}</div>
                     <div class="text-xs text-gray-700">WHO AQHI: ${whoScore} / 10</div>`,
                 );
             })
@@ -1124,6 +1120,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
+    const chartId = useId().replace(/:/g, '');
     const containerWidth = useContainerWidth(containerRef);
 
     useEffect(() => {
@@ -1160,6 +1157,22 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
 
         const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
+        const gradientId = `hourly-aqi-gradient-${chartId}`;
+        const domainSpan = domain[1] - domain[0];
+        const gradient = svg.append('defs')
+            .append('linearGradient')
+            .attr('id', gradientId)
+            .attr('gradientUnits', 'userSpaceOnUse')
+            .attr('x1', 0)
+            .attr('y1', 0)
+            .attr('x2', 0)
+            .attr('y2', innerHeight);
+        EPA_AQI_CATEGORIES.slice().reverse().forEach(category => {
+            const stopOffset = value => `${Math.max(0, Math.min(100, ((domain[1] - value) / domainSpan) * 100))}%`;
+            gradient.append('stop').attr('offset', stopOffset(category.max)).attr('stop-color', category.bg);
+            gradient.append('stop').attr('offset', stopOffset(category.min)).attr('stop-color', category.bg);
+        });
+
         // Grid lines
         g.append('g')
             .attr('opacity', 0.12)
@@ -1170,7 +1183,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
             g.append('line')
                 .attr('x1', 0).attr('x2', innerWidth)
                 .attr('y1', y(50)).attr('y2', y(50))
-                .attr('stroke', '#FFFF00')
+                .attr('stroke', EPA_AQI_CATEGORIES[1].bg)
                 .attr('stroke-dasharray', '4 3')
                 .attr('stroke-width', 1.5);
             g.append('text')
@@ -1186,7 +1199,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
             g.append('line')
                 .attr('x1', 0).attr('x2', innerWidth)
                 .attr('y1', y(100)).attr('y2', y(100))
-                .attr('stroke', '#FF7E00')
+                .attr('stroke', EPA_AQI_CATEGORIES[2].bg)
                 .attr('stroke-dasharray', '4 3')
                 .attr('stroke-width', 1.5);
             g.append('text')
@@ -1206,7 +1219,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
         g.append('path')
             .datum(data)
             .attr('fill', 'none')
-            .attr('stroke', '#294A70')
+            .attr('stroke', `url(#${gradientId})`)
             .attr('stroke-width', 2)
             .attr('d', line);
 
@@ -1286,7 +1299,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
             .attr('cx', d => x(d.time))
             .attr('cy', d => y(d.aqi))
             .attr('r', d => selectedKey === d.time ? 6 : 3.5)
-            .attr('fill', '#294A70')
+            .attr('fill', d => getAQICategory(d.aqi).color)
             .attr('opacity', d => selectedKey === null || selectedKey === d.time ? 1 : 0.25)
             .attr('tabindex', 0)
             .attr('role', 'button')

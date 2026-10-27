@@ -6,12 +6,12 @@
  */
 
 export const EPA_AQI_CATEGORIES = [
-  { label: "Good", range: "0–50", bg: "#00E400", text: "#000000", weight: "font-normal", guidance: "Air quality is satisfactory; minimal or no risk." },
-  { label: "Moderate", range: "51–100", bg: "#FFFF00", text: "#000000", weight: "font-normal", guidance: "Acceptable air quality; sensitive individuals should consider limiting prolonged exertion." },
-  { label: "Unhealthy for Sensitive Groups", range: "101–150", bg: "#FF7E00", text: "#000000", weight: "font-semibold", guidance: "Members of sensitive groups (e.g., asthma) may experience health effects." },
-  { label: "Unhealthy", range: "151–200", bg: "#FF0000", text: "#ffffff", weight: "font-semibold", guidance: "Everyone may begin to experience health effects; sensitive groups experience more serious effects." },
-  { label: "Very Unhealthy", range: "201–300", bg: "#8F3F97", text: "#ffffff", weight: "font-bold", guidance: "Health alert: risk of health effects is increased for everyone." },
-  { label: "Hazardous", range: "301–500", bg: "#7E0023", text: "#ffffff", weight: "font-bold", guidance: "Health warning of emergency conditions; whole population is likely affected." },
+  { label: "Good", range: "0–50", min: 0, max: 50, bg: "#9EFF91", text: "#000000", weight: "font-normal", guidance: "Air quality is satisfactory; minimal or no risk." },
+  { label: "Moderate", range: "51–100", min: 51, max: 100, bg: "#FFC905", text: "#000000", weight: "font-normal", guidance: "Acceptable air quality; sensitive individuals should consider limiting prolonged exertion." },
+  { label: "Unhealthy for Sensitive Groups", range: "101–150", min: 101, max: 150, bg: "#FF8205", text: "#000000", weight: "font-semibold", guidance: "Members of sensitive groups (e.g., asthma) may experience health effects." },
+  { label: "Unhealthy", range: "151–200", min: 151, max: 200, bg: "#AD1A00", text: "#FFFFFF", weight: "font-semibold", guidance: "Everyone may begin to experience health effects; sensitive groups experience more serious effects." },
+  { label: "Very Unhealthy", range: "201–300", min: 201, max: 300, bg: "#890997", text: "#FFFFFF", weight: "font-bold", guidance: "Health alert: risk of health effects is increased for everyone." },
+  { label: "Hazardous", range: "301–500", min: 301, max: 500, bg: "#640015", text: "#FFFFFF", weight: "font-bold", guidance: "Health warning of emergency conditions; whole population is likely affected." },
 ];
 
 /**
@@ -19,22 +19,13 @@ export const EPA_AQI_CATEGORIES = [
  */
 export const getAQICategory = (score) => {
   const val = Math.round(Number(score) || 0);
-  if (val <= 50) {
-    return { label: "Good", color: "#00E400", text: "#000000", statusClass: "bg-green-500", guidance: EPA_AQI_CATEGORIES[0].guidance };
-  }
-  if (val <= 100) {
-    return { label: "Moderate", color: "#FFFF00", text: "#000000", statusClass: "bg-yellow-500", guidance: EPA_AQI_CATEGORIES[1].guidance };
-  }
-  if (val <= 150) {
-    return { label: "Unhealthy for Sensitive Groups", color: "#FF7E00", text: "#000000", statusClass: "bg-orange-500", guidance: EPA_AQI_CATEGORIES[2].guidance };
-  }
-  if (val <= 200) {
-    return { label: "Unhealthy", color: "#FF0000", text: "#ffffff", statusClass: "bg-red-500", guidance: EPA_AQI_CATEGORIES[3].guidance };
-  }
-  if (val <= 300) {
-    return { label: "Very Unhealthy", color: "#8F3F97", text: "#ffffff", statusClass: "bg-purple-500", guidance: EPA_AQI_CATEGORIES[4].guidance };
-  }
-  return { label: "Hazardous", color: "#7E0023", text: "#ffffff", statusClass: "bg-red-900", guidance: EPA_AQI_CATEGORIES[5].guidance };
+  const category = EPA_AQI_CATEGORIES.find(({ max }) => val <= max) || EPA_AQI_CATEGORIES.at(-1);
+  return {
+    label: category.label,
+    color: category.bg,
+    text: category.text,
+    guidance: category.guidance,
+  };
 };
 
 /**
