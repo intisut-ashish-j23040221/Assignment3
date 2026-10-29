@@ -1,0 +1,33 @@
+{
+  "protected_sha256": {
+    "backend/assets/data/processed_daily_aqi_2021_2023.csv": "d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+    "backend/assets/data/provenance.json": "104105b391366f79bef338d43d844a8f681bc76a9f20806403089f461e5c40bc",
+    "backend/assets/models/daily_aqi_regressor.joblib": "40efcfb95ec28a468086a5b5f694377c1e5d391aa4df8e6c9d20f65542cfa6ff",
+    "backend/assets/models/provenance.json": "ea97ac1e98d1a106dd4b33197a77014e66b2fb4d0e4723780c63ff7143a3a9f6",
+    "backend/pyproject.toml": "afdab6b00cffb1c03b2cb90e6a13083a9f83158ddd6f357ee1841ea88ff7b7a9",
+    "backend/requirements-dev.lock": "f0faa7e80166a6552c59230efff966abb69e866de122c6080714e6e53119d33d",
+    "backend/requirements-model.in": "b32088f0f3a95becc05ebc7081c8498975e457b50878f42c9f6b85987fd5e66c",
+    "backend/requirements-model.lock": "371a9223139fb0d605596f4483fe1870446e237c1e91268976d74d764897547e",
+    "backend/requirements.lock": "d7c5f9363b3f1e0a2e992bae94d2153c1f1a99a584eb7ac372d0b936808e0070",
+    "backend/tests/fixtures/a2_aqi_reference.json": "ffa5fbc1e6bc2f6d26e214c6cbc0061090248b0763f8477609421c2694832c13",
+    "backend/tests/fixtures/a2_health_cluster_reference.json": "c814ef7603aa0247e1571a5a784c95bd4a290190f997871836d43d62fa283a94"
+  },
+  "all_protected_files_unchanged": true,
+  "inference_code_ast_unchanged": [
+    "ARTIFACT_SHA256",
+    "MODEL_VERSION",
+    "BUNDLE_VERSION",
+    "ARTIFACT_PATH",
+    "RUNTIME_VERSIONS",
+    "POLLUTANT_FEATURES",
+    "FEATURES",
+    "STATES",
+    "build_features",
+    "A2AQIProvider.__init__",
+    "A2AQIProvider.load",
+    "A2AQIProvider.predict_aqi",
+    "A2AQIProvider.close"
+  ],
+  "comparison": "AST comparison with byte-verified pre-change source snapshot; location metadata and diagnostic warning updates excluded",
+  "web_references_usage": "Static guidance citations only; no import into data or model processing"
+}

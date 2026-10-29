@@ -1,0 +1,5 @@
+# Preserve the genuine CSV bytes: startup verifies this exact SHA-256.
+assets/data/processed_daily_aqi_2021_2023.csv -text
+
+# Serialized A2 artifact bytes are verified before loading.
+assets/models/*.joblib -text

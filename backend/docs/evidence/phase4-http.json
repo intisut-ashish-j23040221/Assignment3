@@ -1,0 +1,193 @@
+{
+  "live": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "96b2f1f871114166b1cbc6cf009a8cbb",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "status": "alive"
+    }
+  },
+  "ready": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "eed1163d0d704324b08ccdcc2c9a8399",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "status": "ready",
+      "data": "ready",
+      "models": "ready"
+    }
+  },
+  "aqi": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "c40d25696b8548c1b4757f5e60eea93d",
+      "cache-control": "no-store",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "location_id": "california",
+      "date": "2021-01-01",
+      "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+      "data_kind": "processed_historical",
+      "is_live": false,
+      "warnings": [
+        "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
+        "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+        "Personalized advisories are unavailable: A2 exposure advice conflicts with cluster centroids, and clustering used simulated vulnerability scores rather than linked outcomes."
+      ],
+      "prediction_kind": "historical_same_day_estimate",
+      "estimated_aqi": 61.94636884631777,
+      "reference_aqi": 62,
+      "model_version": "a2-gb-40efcfb95ec28a468"
+    }
+  },
+  "advisory": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "48353c0a14bf4ca7b42bb7332f4f0dfe",
+      "cache-control": "no-store",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "error": {
+        "code": "advisory_unavailable",
+        "message": "Personalized advisories are unavailable: A2 exposure labels and advice are inconsistent with the trained clusters.",
+        "details": [],
+        "request_id": "48353c0a14bf4ca7b42bb7332f4f0dfe"
+      }
+    }
+  },
+  "private_field": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "b7cb39fa1f5249d8ae5bf188bb6c01b4",
+      "cache-control": "no-store",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Request validation failed.",
+        "details": [
+          {
+            "field": "body.profile",
+            "message": "This field is not allowed."
+          }
+        ],
+        "request_id": "b7cb39fa1f5249d8ae5bf188bb6c01b4"
+      }
+    }
+  },
+  "redirect": {
+    "status": 307,
+    "headers": {
+      "location": "http://127.0.0.1:59181/api/v1/advisories",
+      "x-request-id": "04f0d37fd2e04afeb698c4ec2d0768da",
+      "cache-control": "no-store",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": null
+  },
+  "unsupported_location": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "cf5886db20424bff8d75715cf59dbaae",
+      "cache-control": "no-store",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "error": {
+        "code": "location_not_found",
+        "message": "Unknown location. Use /api/v1/locations for supported IDs.",
+        "details": [],
+        "request_id": "cf5886db20424bff8d75715cf59dbaae"
+      }
+    }
+  },
+  "out_of_range_date": {
+    "status": 422,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "45c46f05b5d94e18b1cdb744026077d1",
+      "cache-control": "no-store",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "error": {
+        "code": "date_out_of_coverage",
+        "message": "Requested date must fall within location coverage.",
+        "details": [
+          {
+            "field": "body.date",
+            "message": "Available dates: 2021-01-01 through 2023-12-31."
+          }
+        ],
+        "request_id": "45c46f05b5d94e18b1cdb744026077d1"
+      }
+    }
+  },
+  "preflight": {
+    "status": 200,
+    "headers": {
+      "date": "Sun, 25 Oct 2026 20:20:54 GMT",
+      "server": "uvicorn",
+      "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network",
+      "access-control-allow-methods": "GET, POST",
+      "access-control-max-age": "600",
+      "access-control-allow-headers": "Accept, Accept-Language, Content-Language, Content-Type",
+      "access-control-allow-origin": "http://localhost:5173",
+      "content-length": "2",
+      "content-type": "text/plain; charset=utf-8"
+    },
+    "body": "OK"
+  },
+  "openapi": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "89b07e4917be41d68b9609bb31ca2ed6",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": {
+      "paths": [
+        "/health/live",
+        "/health/ready",
+        "/api/v1/metadata",
+        "/api/v1/locations",
+        "/api/v1/air-quality/{location_id}/latest",
+        "/api/v1/air-quality/{location_id}/history",
+        "/api/v1/predictions/aqi",
+        "/api/v1/advisories"
+      ]
+    }
+  },
+  "docs": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "x-request-id": "7fe27bdc44474c0db8feb44ca65a8831",
+      "access-control-expose-headers": "X-Request-ID",
+      "access-control-allow-origin": "http://localhost:5173"
+    },
+    "body": null
+  }
+}

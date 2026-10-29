@@ -1,0 +1,587 @@
+{
+  "checks": {
+    "live": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "65a73a388fdf4801968430e97b4be63b",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "status": "alive"
+      }
+    },
+    "ready": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "283611a4006c407391f1ac04a0a0d4df",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "status": "ready",
+        "data": "ready",
+        "models": "ready"
+      }
+    },
+    "metadata": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "ded9ba8018024b10aba4162796547110",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "dataset": {
+          "id": "phas-a2-processed-daily-aqi-2021-2023",
+          "version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+          "status": "ready",
+          "start_date": "2021-01-01",
+          "end_date": "2023-12-31",
+          "expected_row_count": 4380,
+          "verified_row_count": 4380,
+          "source": {
+            "archive_name": "Assignment-2-BoonPin_DataProcessing (4).zip",
+            "archive_sha256": "0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9",
+            "archive_member": "Assignment-2-BoonPin_DataProcessing/processed_data/processed_daily_aqi_2021_2023.csv",
+            "csv_sha256": "d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+            "processing_notebook": "Assignment-2-BoonPin_DataProcessing/AQI_2021_2023.ipynb"
+          }
+        },
+        "index_name": "Project-derived EPA-style AQI",
+        "columns": [
+          {
+            "name": "STATE",
+            "dtype": "string",
+            "unit": null
+          },
+          {
+            "name": "DATE",
+            "dtype": "date",
+            "unit": null
+          },
+          {
+            "name": "NO2_CONC_PPB",
+            "dtype": "float",
+            "unit": "ppb"
+          },
+          {
+            "name": "OZONE_CONC_PPM",
+            "dtype": "float",
+            "unit": "ppm"
+          },
+          {
+            "name": "PM10_CONC_UGM3",
+            "dtype": "float",
+            "unit": "ug/m3"
+          },
+          {
+            "name": "PM25_CONC_UGM3",
+            "dtype": "float",
+            "unit": "ug/m3"
+          },
+          {
+            "name": "SO2_CONC_PPB",
+            "dtype": "float",
+            "unit": "ppb"
+          },
+          {
+            "name": "NO2_MAX_PPB",
+            "dtype": "float",
+            "unit": "ppb"
+          },
+          {
+            "name": "OZONE_MAX_PPM",
+            "dtype": "float",
+            "unit": "ppm"
+          },
+          {
+            "name": "PM10_MAX_UGM3",
+            "dtype": "float",
+            "unit": "ug/m3"
+          },
+          {
+            "name": "PM25_MAX_UGM3",
+            "dtype": "float",
+            "unit": "ug/m3"
+          },
+          {
+            "name": "SO2_MAX_PPB",
+            "dtype": "float",
+            "unit": "ppb"
+          },
+          {
+            "name": "DAILY_AQI",
+            "dtype": "integer",
+            "unit": null
+          },
+          {
+            "name": "AQI_CATEGORY",
+            "dtype": "string",
+            "unit": null
+          },
+          {
+            "name": "HIGH_AQI_ALERT",
+            "dtype": "integer",
+            "unit": null
+          }
+        ],
+        "pollutant_units": {
+          "pm25": "ug/m3",
+          "pm10": "ug/m3",
+          "no2": "ppb",
+          "o3": "ppm",
+          "so2": "ppb"
+        },
+        "categories": [
+          "Good",
+          "Moderate",
+          "Unhealthy for Sensitive Groups",
+          "Unhealthy",
+          "Very Unhealthy",
+          "Hazardous"
+        ],
+        "granularities": [
+          "daily",
+          "monthly",
+          "yearly"
+        ],
+        "capabilities": {
+          "historical_data": true,
+          "historical_aqi_estimation": true,
+          "personalized_advisories": true,
+          "future_forecasting": false,
+          "hourly_data": false,
+          "profile_persistence": false
+        },
+        "models": {
+          "status": "ready",
+          "bundle_version": "a2-historical-aqi-v1",
+          "evaluation_metrics": null
+        },
+        "quality": {
+          "missing_cells": 0,
+          "duplicate_state_date_keys": 0,
+          "missing_dates_by_location": {
+            "california": 0,
+            "illinois": 0,
+            "new-york": 0,
+            "texas": 0
+          },
+          "aqi_min": 21,
+          "aqi_max": 187,
+          "category_counts": {
+            "Good": 1629,
+            "Moderate": 1968,
+            "Unhealthy for Sensitive Groups": 531,
+            "Unhealthy": 252,
+            "Very Unhealthy": 0,
+            "Hazardous": 0
+          }
+        },
+        "limitations": [
+          "Processed historical state-level aggregates, not live observations or city/station readings.",
+          "Notebook applies pollutant-specific upper capping at Q3 + 3*IQR and clips negative concentrations.",
+          "Missing measurements were forward-filled then backward-filled within state; per-cell imputation flags are absent.",
+          "The notebook derives AQI using EPA-style breakpoints, including revised PM2.5 breakpoints; values are project-derived, not certified official daily AQI.",
+          "Raw source data are absent from the supplied archive, so original measurement units, averaging periods and preprocessing cannot be independently reproduced.",
+          "No hourly records, weather features, CO readings, current observations or future forecasts are available.",
+          "Completeness of the processed CSV does not establish completeness or scientific validity of the raw observations.",
+          "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+          "A2 exposure clusters and simulated vulnerability scores are not used for advisory guidance; they are not clinically validated risk estimates."
+        ],
+        "warnings": []
+      }
+    },
+    "locations": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "cbca2f801b5f4097a600979f056b0433",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "items": [
+          {
+            "id": "california",
+            "name": "California",
+            "start_date": "2021-01-01",
+            "end_date": "2023-12-31",
+            "record_count": 1095
+          },
+          {
+            "id": "illinois",
+            "name": "Illinois",
+            "start_date": "2021-01-01",
+            "end_date": "2023-12-31",
+            "record_count": 1095
+          },
+          {
+            "id": "new-york",
+            "name": "New York",
+            "start_date": "2021-01-01",
+            "end_date": "2023-12-31",
+            "record_count": 1095
+          },
+          {
+            "id": "texas",
+            "name": "Texas",
+            "start_date": "2021-01-01",
+            "end_date": "2023-12-31",
+            "record_count": 1095
+          }
+        ]
+      }
+    },
+    "latest": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "8c91b5fc6d144a2ba06f16c580b5b05c",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "location_id": "california",
+        "date": "2023-12-31",
+        "aqi": 90,
+        "category": "Moderate",
+        "high_aqi_alert": false,
+        "pollutants": {
+          "pm25": {
+            "mean": 9.035869565217391,
+            "max": 28.5,
+            "unit": "ug/m3"
+          },
+          "pm10": {
+            "mean": 14.793103448275861,
+            "max": 36.0,
+            "unit": "ug/m3"
+          },
+          "no2": {
+            "mean": 8.50628085106383,
+            "max": 36.9,
+            "unit": "ppb"
+          },
+          "o3": {
+            "mean": 0.021767083916083917,
+            "max": 0.067,
+            "unit": "ppm"
+          },
+          "so2": {
+            "mean": 0.2714651904761905,
+            "max": 2.0,
+            "unit": "ppb"
+          }
+        },
+        "data_kind": "processed_historical",
+        "is_live": false,
+        "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+      }
+    },
+    "history": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "144d3ce4f0964c8b96d82d829362f5b4",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "location_id": "california",
+        "start_date": "2021-12-30",
+        "end_date": "2022-01-01",
+        "granularity": "monthly",
+        "items": [
+          {
+            "period_start": "2021-12-30",
+            "period_end": "2021-12-31",
+            "mean_aqi": 45.5,
+            "min_aqi": 42,
+            "max_aqi": 49,
+            "sample_count": 2
+          },
+          {
+            "period_start": "2022-01-01",
+            "period_end": "2022-01-01",
+            "mean_aqi": 55.0,
+            "min_aqi": 55,
+            "max_aqi": 55,
+            "sample_count": 1
+          }
+        ],
+        "summary": {
+          "mean_aqi": 48.666666666666664,
+          "min_aqi": 42,
+          "max_aqi": 55,
+          "high_aqi_days": 0,
+          "sample_count": 3
+        },
+        "category_counts": {
+          "Good": 2,
+          "Moderate": 1,
+          "Unhealthy for Sensitive Groups": 0,
+          "Unhealthy": 0,
+          "Very Unhealthy": 0,
+          "Hazardous": 0
+        },
+        "data_kind": "processed_historical",
+        "is_live": false,
+        "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+      }
+    },
+    "aqi": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "f96f4c0317f34684972415dc2da9cd66",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "location_id": "california",
+        "date": "2021-01-01",
+        "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+        "data_kind": "processed_historical",
+        "is_live": false,
+        "warnings": [
+          "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
+          "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+          "A2 exposure clusters and simulated vulnerability scores are not used for advisory guidance; they are not clinically validated risk estimates."
+        ],
+        "prediction_kind": "historical_same_day_estimate",
+        "estimated_aqi": 61.94636884631777,
+        "reference_aqi": 62,
+        "model_version": "a2-gb-40efcfb95ec28a468"
+      }
+    },
+    "advisory": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "abaff99556334e6299135c961b229dbd",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "category_aqi": 62,
+        "aqi_category": "Moderate",
+        "category_method": "ceiling",
+        "sensitivity_guidance": "sensitive_groups",
+        "recommendations": [
+          "If you are unusually sensitive to air pollution, consider shorter, gentler outdoor activity."
+        ],
+        "guidance_kind": "rule_based_airnow",
+        "guidance_version": "airnow-scenario-v1",
+        "guidance_sources": [
+          {
+            "id": "aqi-basics",
+            "title": "EPA AirNow: AQI Basics",
+            "url": "https://www.airnow.gov/aqi/aqi-basics/"
+          },
+          {
+            "id": "aqi-brochure",
+            "title": "EPA: A Guide to Air Quality and Your Health (2014)",
+            "url": "https://www.airnow.gov/sites/default/files/2018-04/aqi_brochure_02_14_0.pdf"
+          },
+          {
+            "id": "particle-guide",
+            "title": "EPA AirNow: Air Quality Guide for Particle Pollution (2023)",
+            "url": "https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf"
+          },
+          {
+            "id": "ozone-guide",
+            "title": "EPA AirNow: Air Quality Guide for Ozone (2023)",
+            "url": "https://document.airnow.gov/air-quality-guide-for-ozone.pdf"
+          },
+          {
+            "id": "older-adults",
+            "title": "EPA: Particle Pollution Exposure",
+            "url": "https://www.epa.gov/pmcourse/particle-pollution-exposure"
+          }
+        ],
+        "location_id": "california",
+        "date": "2021-01-01",
+        "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+        "data_kind": "processed_historical",
+        "is_live": false,
+        "warnings": [
+          "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
+          "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
+          "A2 exposure clusters and simulated vulnerability scores are not used for advisory guidance; they are not clinically validated risk estimates.",
+          "Rule-based educational guidance for a historical scenario, not a diagnosis or a clinically validated individual risk prediction. Use current local guidance for real-world decisions.",
+          "The dominant pollutant is unknown. These general ozone/particle precautions do not establish pollutant-specific exposure or equal sensitivity to every pollutant.",
+          "Age 65 is a practical older-adult guidance threshold, not a biological risk boundary. Unusual sensitivity and other uncollected factors may matter at any age.",
+          "Sex, obesity, hypertension, diabetes and smoking do not change these limited rules; this does not establish that these factors have no relationship to pollution risk.",
+          "Category selection rounds upward only for guidance. This PHAS policy does not quantify model uncertainty, recalculate official AQI or validate the historical index."
+        ],
+        "prediction_kind": "historical_advisory_scenario",
+        "estimated_aqi": 61.94636884631777,
+        "model_version": "a2-gb-40efcfb95ec28a468"
+      }
+    },
+    "invalid_age": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "8ed4957a061543828224bf8360138fbc",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "error": {
+          "code": "validation_error",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "field": "body.profile.age_years",
+              "message": "Value is below the permitted minimum."
+            }
+          ],
+          "request_id": "8ed4957a061543828224bf8360138fbc"
+        }
+      }
+    },
+    "invalid_boolean": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "bcd98c58a0cf419186324e2f46c18eba",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "error": {
+          "code": "validation_error",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "field": "body.profile.has_copd",
+              "message": "Expected a boolean."
+            }
+          ],
+          "request_id": "bcd98c58a0cf419186324e2f46c18eba"
+        }
+      }
+    },
+    "private_extra": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "2fe78c031d23467f839b84aa7e890526",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "error": {
+          "code": "validation_error",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "field": "body.profile",
+              "message": "This field is not allowed."
+            }
+          ],
+          "request_id": "2fe78c031d23467f839b84aa7e890526"
+        }
+      }
+    },
+    "invalid_date": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "8ab265ac2bc24a3594bc731f261afaac",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "error": {
+          "code": "date_out_of_coverage",
+          "message": "Requested date must fall within location coverage.",
+          "details": [
+            {
+              "field": "body.date",
+              "message": "Available dates: 2021-01-01 through 2023-12-31."
+            }
+          ],
+          "request_id": "8ab265ac2bc24a3594bc731f261afaac"
+        }
+      }
+    },
+    "unknown_location": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "7b11f9368444475da806e66b90f64fe1",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "error": {
+          "code": "location_not_found",
+          "message": "Unknown location. Use /api/v1/locations for supported IDs.",
+          "details": [],
+          "request_id": "7b11f9368444475da806e66b90f64fe1"
+        }
+      }
+    },
+    "docs": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-request-id": "c6d290d0f67346dfa514fb41b794b7c6",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": null
+    },
+    "openapi": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "41dc76ecb8dd4c4e94a8faf76cc842ab",
+        "access-control-allow-origin": "http://localhost:5173"
+      },
+      "body": {
+        "paths": [
+          "/health/live",
+          "/health/ready",
+          "/api/v1/metadata",
+          "/api/v1/locations",
+          "/api/v1/air-quality/{location_id}/latest",
+          "/api/v1/air-quality/{location_id}/history",
+          "/api/v1/predictions/aqi",
+          "/api/v1/advisories"
+        ],
+        "advisory_response_fields": [
+          "category_aqi",
+          "aqi_category",
+          "category_method",
+          "sensitivity_guidance",
+          "recommendations",
+          "guidance_kind",
+          "guidance_version",
+          "guidance_sources",
+          "location_id",
+          "date",
+          "data_version",
+          "data_kind",
+          "is_live",
+          "warnings",
+          "prediction_kind",
+          "estimated_aqi",
+          "model_version"
+        ]
+      }
+    }
+  },
+  "profile_inputs": "synthetic test-only; omitted from evidence",
+  "concurrent_advisories": {
+    "requests": 40,
+    "workers": 8,
+    "failures": 0,
+    "numerical_tolerance": 1e-09
+  },
+  "startup_and_shutdown": {
+    "graceful_shutdown": true,
+    "startup_ms": 5856.5659999985655
+  },
+  "private_profile_fields_or_marker_in_logs": false
+}
