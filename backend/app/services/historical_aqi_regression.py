@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from functools import lru_cache
 from math import cos, pi, sin
 from typing import TYPE_CHECKING
 
@@ -50,6 +51,32 @@ def build_aqi_history_features(location_id: str, day: date) -> list[float]:
     return [*state_features, *seasonal_features, *weekday_features]
 
 
+@lru_cache(maxsize=4)
+def _fit_cached_estimator(
+    observations: tuple[AQIObservation, ...],
+) -> RandomForestRegressor:
+    """Fit and cache the Random Forest estimator keyed by the immutable observation tuple."""
+    import numpy as np
+    from sklearn.ensemble import RandomForestRegressor
+
+    features = np.asarray(
+        [build_aqi_history_features(location_id, day) for location_id, day, _ in observations],
+        dtype=float,
+    )
+    targets = np.asarray([aqi for _, _, aqi in observations], dtype=float)
+    estimator = RandomForestRegressor(
+        n_estimators=300,
+        min_samples_leaf=20,
+        max_features=1.0,
+        random_state=42,
+        n_jobs=-1,
+    )
+    estimator.fit(features, targets)
+    # Use single-threaded online inference to avoid thread-pool dispatch overhead on 1-row calls.
+    estimator.n_jobs = 1
+    return estimator
+
+
 class HistoricalAQIRegression:
     """Random Forest AQI regression fitted only to location and calendar patterns."""
 
@@ -62,23 +89,9 @@ class HistoricalAQIRegression:
         if not observations:
             raise ValueError("AQI history is required to fit the regression model.")
 
-        import numpy as np
-        from sklearn.ensemble import RandomForestRegressor
-
-        features = np.asarray(
-            [build_aqi_history_features(location_id, day) for location_id, day, _ in observations],
-            dtype=float,
-        )
-        targets = np.asarray([aqi for _, _, aqi in observations], dtype=float)
-        estimator = RandomForestRegressor(
-            n_estimators=300,
-            min_samples_leaf=20,
-            max_features=1.0,
-            random_state=42,
-            n_jobs=-1,
-        )
-        estimator.fit(features, targets)
-        return cls(estimator, len(observations))
+        observation_tuple = tuple(observations)
+        estimator = _fit_cached_estimator(observation_tuple)
+        return cls(estimator, len(observation_tuple))
 
     def predict_many(self, prediction_dates: Sequence[AQIPredictionDate]) -> list[AQIEstimate]:
         if not prediction_dates:

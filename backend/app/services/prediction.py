@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from datetime import date, timedelta
-from math import ceil, isclose
+from math import isclose
 from typing import TypeVar
 
 from pydantic import TypeAdapter, ValidationError
@@ -31,6 +31,7 @@ from app.services.advisory import (
     ADVISORY_WARNINGS,
     build_exposure_advisory,
     build_guidance,
+    categorize_aqi,
 )
 from app.services.historical_aqi_regression import (
     AQI_HISTORY_MODEL_VERSION,
@@ -42,7 +43,6 @@ from app.services.historical_data import (
     POLLUTANTS,
     HistoricalDataService,
     SeasonalProfile,
-    category_for_aqi,
 )
 
 Result = TypeVar("Result", bound=ProviderResult)
@@ -150,7 +150,7 @@ class PredictionService:
             reference_aqi = record.aqi
             warnings = [HISTORICAL_WARNING, *self.binding.metadata.limitations]
         else:
-            if request.date > date.today() + timedelta(days=1):
+            if request.date < date.today() or request.date > date.today() + timedelta(days=1):
                 raise AppError(
                     422,
                     "date_out_of_coverage",
@@ -169,7 +169,11 @@ class PredictionService:
                 *self.binding.metadata.limitations,
             ]
         if self.historical_aqi_regression is not None and request.date > latest.date:
-            result = self.historical_aqi_regression.predict(request.location_id, request.date)
+            regression = self.historical_aqi_regression
+            result = self._invoke(
+                lambda: regression.predict(request.location_id, request.date),
+                AQIEstimate,
+            )
             prediction_kind = "aqi_history_regression"
         else:
             environment = self._environment_from_profile(request.location_id, request.date, profile)
@@ -247,7 +251,22 @@ class PredictionService:
             prediction_dates: list[AQIPredictionDate] = [
                 (location_id, day) for day in projected_dates
             ]
-            estimates = self.historical_aqi_regression.predict_many(prediction_dates)
+            regression = self.historical_aqi_regression
+            with self.binding.lock:
+                try:
+                    raw_estimates = regression.predict_many(prediction_dates)
+                except Exception:
+                    raise AppError(500, "prediction_failed", "Model inference failed.") from None
+                try:
+                    estimates = AQIEstimateList.validate_python(raw_estimates)
+                    if len(estimates) != len(prediction_dates):
+                        raise ValueError("The model returned an unexpected number of predictions.")
+                except (ValidationError, TypeError, ValueError):
+                    raise AppError(
+                        500,
+                        "invalid_model_output",
+                        "The model provider returned an invalid result.",
+                    ) from None
             expected_model_version = AQI_HISTORY_MODEL_VERSION
         else:
             environments = [
@@ -261,13 +280,13 @@ class PredictionService:
                 raise AppError(
                     500, "invalid_model_output", "The model result version is inconsistent."
                 )
-            rounded_category_aqi = min(500, ceil(estimate.estimated_aqi))
+            _, category = categorize_aqi(estimate.estimated_aqi)
             timeline_items.append(
                 TimelineRecord(
                     location_id=location_id,
                     date=day,
                     aqi=estimate.estimated_aqi,
-                    category=category_for_aqi(rounded_category_aqi),
+                    category=category,
                     high_aqi_alert=estimate.estimated_aqi > 100,
                     pollutants=self._pollutants(profile),
                     data_kind="seasonal_projection",

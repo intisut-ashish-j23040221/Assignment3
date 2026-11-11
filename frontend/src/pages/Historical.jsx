@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   D3DailyCalendarHeatmap,
   D3MonthlyBarChart,
@@ -13,17 +13,27 @@ import {
 
 const TABLE_PAGE_SIZE = 50;
 const HISTORY_START_DATE = "2021-01-01";
-const CURRENT_DATE = getLocalDateString();
-const YEAR_PRESETS = Array.from(
-  { length: Number(CURRENT_DATE.slice(0, 4)) - 2021 + 1 },
-  (_, index) => 2021 + index,
-);
 
+/**
+ * Historical Page
+ * Interactive exploration of observed daily AQI records (2021–2026) and
+ * post-coverage AQI regression projections via D3 calendar heatmaps,
+ * grouped monthly bar charts, and a paginated detail table.
+ */
 export default function Historical({ onOpenPageGuide }) {
+  const currentDate = useMemo(() => getLocalDateString(), []);
+  const yearPresets = useMemo(
+    () =>
+      Array.from(
+        { length: Number(currentDate.slice(0, 4)) - 2021 + 1 },
+        (_, index) => 2021 + index,
+      ),
+    [currentDate],
+  );
   const [view, setView] = useState("monthly");
   const [location, setLocation] = useState("California");
   const [from, setFrom] = useState(HISTORY_START_DATE);
-  const [to, setTo] = useState(CURRENT_DATE);
+  const [to, setTo] = useState(() => getLocalDateString());
 
   const [dView, setDView] = useState(view);
   const [dLocation, setDLocation] = useState(location);
@@ -42,9 +52,9 @@ export default function Historical({ onOpenPageGuide }) {
     !from ||
     !to ||
     from < HISTORY_START_DATE ||
-    from > CURRENT_DATE ||
+    from > currentDate ||
     to < HISTORY_START_DATE ||
-    to > CURRENT_DATE ||
+    to > currentDate ||
     from > to;
   const updating = loading || location !== dLocation || from !== dFrom || to !== dTo || view !== dView;
   const dailyRecords = historicalData.filter((record) =>
@@ -83,18 +93,18 @@ export default function Historical({ onOpenPageGuide }) {
     dailyTableHeadingRef.current?.focus({ preventScroll: true });
   }, [selectedHeatmapDate]);
 
-  // Load the processed historical daily AQI records from FastAPI.
+  // Load the processed historical daily AQI records from FastAPI with AbortController cancellation.
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setDataError("");
     if (
       !dFrom ||
       !dTo ||
       dFrom < HISTORY_START_DATE ||
-      dFrom > CURRENT_DATE ||
+      dFrom > currentDate ||
       dTo < HISTORY_START_DATE ||
-      dTo > CURRENT_DATE ||
+      dTo > currentDate ||
       dFrom > dTo
     ) {
       setLoading(false);
@@ -102,28 +112,30 @@ export default function Historical({ onOpenPageGuide }) {
       setHistoricalData([]);
       setTimelineWarnings([]);
       return () => {
-        active = false;
+        controller.abort();
       };
     }
 
-    fetchHistoricalAQI(dLocation, dFrom, dTo)
+    fetchHistoricalAQI(dLocation, dFrom, dTo, controller.signal)
       .then((hRes) => {
-        if (active) {
+        if (!controller.signal.aborted) {
           setHistoricalData(hRes.items);
           setTimelineWarnings(hRes.warnings);
           setLoading(false);
         }
       })
       .catch((err) => {
-        if (active) {
+        if (err.name !== "AbortError") {
           setDataError(err.message || "Unable to load EPA dataset records.");
           setHistoricalData([]);
           setTimelineWarnings([]);
           setLoading(false);
         }
       });
-    return () => { active = false; };
-  }, [dLocation, dFrom, dTo]);
+    return () => {
+      controller.abort();
+    };
+  }, [dLocation, dFrom, dTo, currentDate]);
 
   const monthlyBarData = Object.values(
     dailyRecords.reduce((months, record) => {
@@ -222,28 +234,28 @@ export default function Historical({ onOpenPageGuide }) {
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
                 min={HISTORY_START_DATE}
-                max={CURRENT_DATE}
+                max={currentDate}
                 className="border border-gray-400 text-sm px-3 w-full min-h-[44px]"
               />
             </Field>
-            <Field label="To" hint={`Projected values available through ${CURRENT_DATE}`}>
+            <Field label="To" hint={`Projected values available through ${currentDate}`}>
               <input
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
                 min={HISTORY_START_DATE}
-                max={CURRENT_DATE}
+                max={currentDate}
                 className="border border-gray-400 text-sm px-3 w-full min-h-[44px]"
               />
             </Field>
           </div>
           <div className="flex flex-wrap gap-2" aria-label="Date range presets">
             {[
-              ["2021–today", HISTORY_START_DATE, CURRENT_DATE],
-              ...YEAR_PRESETS.map((year) => [
+              ["2021–today", HISTORY_START_DATE, currentDate],
+              ...yearPresets.map((year) => [
                 `Year ${year}`,
                 `${year}-01-01`,
-                year === Number(CURRENT_DATE.slice(0, 4)) ? CURRENT_DATE : `${year}-12-31`,
+                year === Number(currentDate.slice(0, 4)) ? currentDate : `${year}-12-31`,
               ]),
             ].map(([label, startDate, endDate]) => (
               <button

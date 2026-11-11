@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { D3HistoricalTimeline, D3PollutantBreakdownDonut } from "../components/D3Charts";
 import { AQIScaleReference, Card, Field, PageGuideButton, PageHeading, PrimaryButton, SectionLabel, StatusBadge } from "../components/ui";
 import { fetchHistoricalAQI, submitAqiPrediction } from "../api/client";
@@ -12,6 +12,11 @@ import {
   getAQICategory,
 } from "../utils/aqi";
 
+/**
+ * CurrentAirQuality Page
+ * Displays today's model-estimated AQI for the selected benchmark state,
+ * EPA pollutant sub-index comparisons, and a 7-day recent AQI timeline.
+ */
 export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPageGuide }) {
   const handleAdvisory = () => onNavigate(profileSaved ? "advisory" : "profile");
   const [methodologyOpen, setMethodologyOpen] = useState(false);
@@ -24,8 +29,9 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
   const [predictionError, setPredictionError] = useState("");
   const [timelineError, setTimelineError] = useState("");
 
+  // Fetch today's AQI prediction and the 7-day timeline concurrently; abort in-flight requests on state change.
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const today = getLocalDateString();
     const recentStart = getLocalDateString(-6);
     setLoading(true);
@@ -35,33 +41,32 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
     setPredictionError("");
     setTimelineError("");
     Promise.allSettled([
-      submitAqiPrediction(location, today),
-      fetchHistoricalAQI(location, recentStart, today),
+      submitAqiPrediction(location, today, controller.signal),
+      fetchHistoricalAQI(location, recentStart, today, controller.signal),
     ])
       .then(([predictionResult, historyResult]) => {
-        if (active) {
-          if (predictionResult.status === "fulfilled") {
-            setTodayPrediction(predictionResult.value);
-          } else {
-            setPredictionError(
-              predictionResult.reason.message || "Today's AQI estimate is unavailable.",
-            );
-          }
-          if (historyResult.status === "fulfilled") {
-            setRecords(historyResult.value.items);
-            setTimelineWarnings(historyResult.value.warnings);
-          } else {
-            setTimelineError(
-              historyResult.reason.message || "Unable to load recent AQI records.",
-            );
-          }
+        if (controller.signal.aborted) return;
+        if (predictionResult.status === "fulfilled") {
+          setTodayPrediction(predictionResult.value);
+        } else if (predictionResult.reason?.name !== "AbortError") {
+          setPredictionError(
+            predictionResult.reason?.message || "Today's AQI estimate is unavailable.",
+          );
+        }
+        if (historyResult.status === "fulfilled") {
+          setRecords(historyResult.value.items);
+          setTimelineWarnings(historyResult.value.warnings);
+        } else if (historyResult.reason?.name !== "AbortError") {
+          setTimelineError(
+            historyResult.reason?.message || "Unable to load recent AQI records.",
+          );
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [location]);
 
@@ -69,24 +74,26 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
   const isAqiHistoryRegression =
     current?.prediction_kind === "aqi_history_regression";
   const category = current ? getAQICategory(current.estimated_aqi) : null;
-  const pollutantSubIndices = current
-    ? [
-        { label: "PM2.5", ...current.pollutants.pm25, calculate: calculateSubIndexPM25 },
-        { label: "PM10", ...current.pollutants.pm10, calculate: calculateSubIndexPM10 },
-        { label: "O3", ...current.pollutants.o3, calculate: calculateSubIndexO3 },
-        { label: "NO2", ...current.pollutants.no2, calculate: calculateSubIndexNO2 },
-        { label: "SO2", ...current.pollutants.so2, calculate: calculateSubIndexSO2 },
-      ]
-        .filter((pollutant) =>
-          Number.isFinite(pollutant.mean) && pollutant.mean >= 0,
-        )
-        .map((pollutant) => ({
-          label: pollutant.label,
-          concentration: pollutant.mean,
-          unit: pollutant.unit,
-          aqi: pollutant.calculate(pollutant.mean),
-        }))
-    : [];
+  const pollutantSubIndices = useMemo(
+    () =>
+      current
+        ? [
+            { label: "PM2.5", ...current.pollutants.pm25, calculate: calculateSubIndexPM25 },
+            { label: "PM10", ...current.pollutants.pm10, calculate: calculateSubIndexPM10 },
+            { label: "O3", ...current.pollutants.o3, calculate: calculateSubIndexO3 },
+            { label: "NO2", ...current.pollutants.no2, calculate: calculateSubIndexNO2 },
+            { label: "SO2", ...current.pollutants.so2, calculate: calculateSubIndexSO2 },
+          ]
+            .filter((pollutant) => Number.isFinite(pollutant.mean) && pollutant.mean >= 0)
+            .map((pollutant) => ({
+              label: pollutant.label,
+              concentration: pollutant.mean,
+              unit: pollutant.unit,
+              aqi: pollutant.calculate(pollutant.mean),
+            }))
+        : [],
+    [current],
+  );
   const pollutants = [
     { label: "PM2.5", reading: current?.pollutants.pm25, name: "Fine Particles" },
     { label: "PM10", reading: current?.pollutants.pm10, name: "Coarse Particles" },

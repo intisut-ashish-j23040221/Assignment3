@@ -269,6 +269,7 @@ def test_strict_body_dates(client: TestClient, value: object) -> None:
     [
         ({"location_id": "kuala-lumpur"}, 404, "location_not_found"),
         ({"date": "2020-12-31"}, 422, "date_out_of_coverage"),
+        ({"date": "2026-06-15"}, 422, "date_out_of_coverage"),
         ({"date": (date.today() + timedelta(days=2)).isoformat()}, 422, "date_out_of_coverage"),
         ({"location_id": 1}, 422, "validation_error"),
         ({"location_id": ""}, 422, "validation_error"),
@@ -645,3 +646,26 @@ def test_openapi_declares_strict_post_contracts(client: TestClient) -> None:
     assert profile["properties"]["age_years"]["maximum"] == 85
     assert all(profile["properties"][field]["type"] == "boolean" for field in BOOLEAN_FIELDS)
     assert profile["additionalProperties"] is False
+
+
+def test_projected_aqi_regression_validates_outputs_and_readiness(
+    bridge: TestClient, bridge_app: FastAPI
+) -> None:
+    class BadHistoryRegression:
+        def predict(self, location_id: str, day: date) -> object:
+            return {"estimated_aqi": 501.0, "model_version": "aqi-history-rf-2021-2026-v3"}
+
+        def predict_many(self, prediction_dates: list) -> object:
+            return [{"estimated_aqi": -5.0, "model_version": "aqi-history-rf-2021-2026-v3"}]
+
+    bridge_app.state.historical_aqi_regression = BadHistoryRegression()
+    projected = bridge.post(AQI, json={**BASE, "date": date.today().isoformat()})
+    assert projected.status_code == 500
+    assert projected.json()["error"]["code"] == "invalid_model_output"
+
+    timeline = bridge.get(
+        "/api/v1/air-quality/california/records",
+        params={"start_date": "2026-05-31", "end_date": "2026-06-01"},
+    )
+    assert timeline.status_code == 500
+    assert timeline.json()["error"]["code"] == "invalid_model_output"

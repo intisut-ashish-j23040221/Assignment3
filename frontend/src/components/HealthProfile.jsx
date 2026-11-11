@@ -2,75 +2,14 @@
 import React, { useState, useEffect } from "react";
 import { submitAdvisoryRequest, submitAqiPrediction } from "../api/client";
 import { getAQICategory, getLocalDateString } from "../utils/aqi";
-import { PageGuideButton } from "./ui";
-
-// Nielsen H4 & Brand tokens:
-// Primary CTA: Bright Orange (#F4A022) with black text
-// Secondary: Deep Blue (#2E4A9B) or Steel Blue (#294A70)
-function PrimaryButton({ onClick, children, className = "", disabled = false }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`bg-[#F4A022] border border-[#F4A022] text-black text-sm px-5 min-h-[44px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed ${className}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function SecondaryButton({ onClick, children, className = "" }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`bg-[#2E4A9B] border border-[#2E4A9B] text-white text-sm px-4 min-h-[44px] font-medium hover:opacity-90 transition-opacity ${className}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Field({ label, hint, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="block text-xs text-[#294A70] font-medium">{label}</label>
-      {children}
-      {hint && <span className="text-xs text-black font-mono">{hint}</span>}
-    </div>
-  );
-}
-
-function Card({ children, className = "", ...props }) {
-  return (
-    <div className={`border border-gray-300 bg-white p-4 ${className}`} {...props}>
-      {children}
-    </div>
-  );
-}
-
-function StatusNotice({ type, message, onDismiss }) {
-  return (
-    <div
-      className={`flex items-start justify-between gap-3 border-l-4 px-4 py-3 mb-4 text-sm ${
-        type === "success"
-          ? "border-l-[#F4A022] bg-[#F4A022]/10 text-black"
-          : "border-l-[#2E4A9B] bg-[#2E4A9B]/10 text-[#294A70]"
-      }`}
-      role="status"
-    >
-      <span>{type === "success" ? "✓ " : "ℹ "}{message}</span>
-      {onDismiss && (
-        <button
-          onClick={onDismiss}
-          className="text-xs text-black hover:text-black flex-shrink-0 min-h-[24px] min-w-[24px] flex items-center justify-center"
-          aria-label="Dismiss notice"
-        >
-          ✕
-        </button>
-      )}
-    </div>
-  );
-}
+import {
+  Card,
+  Field,
+  PageGuideButton,
+  PageHeading,
+  PrimaryButton,
+  StatusNotice,
+} from "./ui";
 
 export default function HealthProfile({
   onNavigate,
@@ -214,13 +153,11 @@ export default function HealthProfile({
   return (
     <div>
       {/* Page Heading */}
-      <div className="mb-5 flex items-end justify-between gap-3 border-b-2 border-[#294A70]/20 pb-4">
-        <div className="min-w-0">
-        <p className="mb-1 truncate text-xs font-mono text-black">Home / Health Profile</p>
-        <h2 className="text-lg font-heading font-semibold text-[#294A70]">Health Profile</h2>
-        </div>
-        <PageGuideButton onClick={onOpenPageGuide} />
-      </div>
+      <PageHeading
+        title="Health Profile"
+        breadcrumb="Home / Health Profile"
+        action={<PageGuideButton onClick={onOpenPageGuide} />}
+      />
 
       {redirected && (
         <StatusNotice

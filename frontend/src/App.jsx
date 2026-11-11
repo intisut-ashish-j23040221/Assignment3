@@ -179,8 +179,20 @@ function MobileNav({ page, onNavigate, onBack, canGoBack, onOpenGuide, profileSa
 
 // ─── APP SHELL ─────────────────────────────────────────────────────────────────
 
+const VALID_PAGES = new Set(NAV_ITEMS.map((item) => item.id));
+
+function getInitialPageFromHash() {
+  if (typeof window === "undefined") return "air-quality";
+  const rawHash = window.location.hash.replace(/^#\/?/, "");
+  // Never start directly on "advisory" before a profile has been submitted in this session
+  if (rawHash && VALID_PAGES.has(rawHash) && rawHash !== "advisory") {
+    return rawHash;
+  }
+  return "air-quality";
+}
+
 export default function App() {
-  const [page, setPage] = useState("air-quality");
+  const [page, setPage] = useState(getInitialPageFromHash);
   const [pageHistory, setPageHistory] = useState([]);
   const [onboarding, setOnboarding] = useState(null);
   const [pageGuide, setPageGuide] = useState(null);
@@ -197,6 +209,29 @@ export default function App() {
       console.error("Unable to read onboarding preference from localStorage:", error);
     }
   }, []);
+
+  // Synchronize current page with URL hash and browser Back/Forward navigation
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const targetHash = `#${page}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, "", targetHash);
+    }
+    const handleHashChange = () => {
+      const next = window.location.hash.replace(/^#\/?/, "");
+      if (!VALID_PAGES.has(next)) return;
+      if (next === "advisory" && !profileSaved) {
+        setRedirectedToProfile(true);
+        setPage("profile");
+        window.history.replaceState(null, "", "#profile");
+      } else {
+        setPageGuide(null);
+        setPage(next);
+      }
+    };
+    window.addEventListener("popstate", handleHashChange);
+    return () => window.removeEventListener("popstate", handleHashChange);
+  }, [page, profileSaved]);
 
   const navigateTo = (id) => {
     setPageGuide(null);

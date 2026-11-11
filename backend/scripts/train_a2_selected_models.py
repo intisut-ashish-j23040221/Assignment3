@@ -36,7 +36,7 @@ DEFAULT_AQI_DATA = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2026.csv"
 DEFAULT_OUTPUT_DIR = BACKEND_DIR / ".cache/trained_2021_2026"
 AQI_DATA_SHA256 = "ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca"
 AQI_MODEL_PATH = DEFAULT_OUTPUT_DIR / "daily_aqi_regressor.joblib"
-CLASSIFIER_PATH = DEFAULT_OUTPUT_DIR / "model1_vulnerability_gbc.joblib"
+CLASSIFIER_PATH = BACKEND_DIR / "assets/models/model1_vulnerability_gbc.joblib"
 
 
 def _aqi_features(path: Path) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
@@ -172,6 +172,9 @@ def train(aqi_data: Path, output_dir: Path) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     regressor_path = output_dir / "daily_aqi_regressor.joblib"
     persona_path = output_dir / "multimodal_agglomerative.joblib"
+    output_classifier_path = output_dir / "model1_vulnerability_gbc.joblib"
+    if output_classifier_path.resolve() != CLASSIFIER_PATH.resolve():
+        output_classifier_path.write_bytes(classifier_bytes)
     joblib.dump(model, regressor_path)
     joblib.dump(persona, persona_path)
     return {

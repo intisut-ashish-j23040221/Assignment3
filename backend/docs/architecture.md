@@ -72,7 +72,7 @@ The state flags reproduce the original one-hot encoding with California as the o
 `ModelProvider` defines `load`, `metadata`, `predict_aqi` and `close`. It receives no profile.
 `PredictionService.advisory()` reuses its validated AQI path and then calls `build_guidance()`.
 The binding keeps one shared lock around inference and result validation. This avoids overlapping
-calls into shared model state. Results must be finite, within 0â€“500, and use the loaded version.
+calls into shared model state. Results must be finite, within 0-500, and use the loaded version.
 The response adds the historical reference AQI only after inference, for comparison.
 
 A failed call returns an error, not a fallback number. A later call may recover from a transient
@@ -87,10 +87,15 @@ estimate unchanged. Asthma, COPD, heart disease and age 65+ select relevant prec
 profile fields remain validated but do not add unsupported risk scores. Multiple conditions do not
 increase the category. The response has a separate guidance version and source links.
 
-This replaces the unused vulnerability/cluster success contract. The old A2 classifier/clustering
-are not loaded or presented as clinically valid. Their investigation remains historical evidence.
-The new rules are general educational guidance for a historical scenario, with an explicit unknown
-pollutant limitation. See [rules and sources](advisory-guidance.md) and [POST contracts](prediction-api.md).
+When `PHAS_MODEL_PROVIDER=a2_aqi` is active, `PredictionService.advisory()` also runs the verified
+Model 1 vulnerability classifier (`model1_vulnerability_gbc.joblib`) on the nine declared profile
+fields and Model 3 multimodal clusterer (`multimodal_agglomerative.joblib`) on the vulnerability
+probability, predicted AQI, and their interaction, returning `model_assessment` alongside the
+deterministic guidance rules. For today/tomorrow requests and timeline projections,
+`HistoricalAQIRegression` provides a cached 300-tree `RandomForestRegressor` fitted on the verified
+2021-2026 daily AQI targets. All guidance remains general educational guidance with explicit
+pollutant and non-clinical limitations. See [rules and sources](advisory-guidance.md) and
+[POST contracts](prediction-api.md).
 
 ## Errors, privacy and browser integration
 

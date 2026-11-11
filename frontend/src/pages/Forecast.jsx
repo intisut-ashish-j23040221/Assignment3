@@ -19,6 +19,11 @@ const POLLUTANT_NAMES = {
   so2: "Sulfur Dioxide",
 };
 
+/**
+ * Forecast Page
+ * Requests tomorrow's AQI projection for the selected benchmark state from FastAPI
+ * and displays seasonal historical pollutant context and EPA category guidance.
+ */
 export default function Forecast({ onNavigate, profileSaved, onOpenPageGuide }) {
   const [location, setLocation] = useState("California");
   const [prediction, setPrediction] = useState(null);
@@ -28,22 +33,24 @@ export default function Forecast({ onNavigate, profileSaved, onOpenPageGuide }) 
   const handleAdvisory = () => onNavigate(profileSaved ? "advisory" : "profile");
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setPrediction(null);
     setError("");
-    submitAqiPrediction(location, tomorrow)
+    submitAqiPrediction(location, tomorrow, controller.signal)
       .then((result) => {
-        if (active) setPrediction(result);
+        if (!controller.signal.aborted) setPrediction(result);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.message || "Unable to load tomorrow's AQI estimate.");
+        if (requestError.name !== "AbortError") {
+          setError(requestError.message || "Unable to load tomorrow's AQI estimate.");
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [location, tomorrow]);
 

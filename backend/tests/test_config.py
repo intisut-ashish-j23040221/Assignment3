@@ -80,3 +80,11 @@ def test_relative_data_path_is_backend_relative() -> None:
     assert Settings(_env_file=None, data_path="assets/data/custom.csv").data_path == (
         BACKEND_DIR / "assets/data/custom.csv"
     )
+
+
+def test_dotenv_example_matches_default_verified_data_path() -> None:
+    from app.core.config import BACKEND_DIR
+
+    default_settings = Settings(_env_file=None)
+    example_settings = Settings(_env_file=BACKEND_DIR / ".env.example")
+    assert example_settings.data_path == default_settings.data_path

@@ -86,7 +86,7 @@ def verify():
             profile = spec["components"]["schemas"]["AdvisoryRequest"]["examples"][0]["profile"]
             prediction, _ = check("aqi", "POST", AQI, payload=BASE)
             advice, _ = check("advisory", "POST", ADVISORY, payload={**BASE, "profile": profile})
-            require(abs(prediction["estimated_aqi"] - 61.94636884631777) <= 1e-9, "AQI changed")
+            require(abs(prediction["estimated_aqi"] - 61.98191987741626) <= 1e-9, "AQI changed")
             require(advice["estimated_aqi"] == prediction["estimated_aqi"], "Advisory AQI changed")
             require(advice["aqi_category"] == "Moderate", "Unexpected advisory category")
             require(
@@ -136,7 +136,7 @@ def verify():
             )
             report["privacy_probe"] = check_privacy_probe(422, headers, private, PRIVATE)
             check("unknown_location", "POST", AQI, 404, {**BASE, "location_id": "unknown"})
-            check("uncovered_date", "POST", AQI, 422, {**BASE, "date": "2024-01-01"})
+            check("uncovered_date", "POST", AQI, 422, {**BASE, "date": "2020-12-31"})
 
             # Chunked input verifies that the limit does not depend on Content-Length.
             for path in (AQI, ADVISORY, EXPOSURE):

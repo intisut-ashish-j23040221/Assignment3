@@ -8,7 +8,7 @@ All responses, including errors and redirects, use `Cache-Control: no-store` and
 
 ## AQI estimate and advisory input rules
 
-- `location_id`: required string, 1â€“64 characters; choose an ID from `/api/v1/locations`.
+- `location_id`: required string, 1-64 characters; choose an ID from `/api/v1/locations`.
 - `date`: required ISO date. Historical inputs cover each state's available 2021–2026 records.
   Later inputs are limited to today or tomorrow and use a Random Forest AQI-history regression trained on the
   available 2021–2026 daily AQI targets.
@@ -35,7 +35,7 @@ was trained directly on all available daily AQI targets from 2021–2026. `refer
 
 | Field | Meaning |
 | --- | --- |
-| `estimated_aqi` | Finite model output, 0â€“500; no clipping or rounding |
+| `estimated_aqi` | Finite model output, 0-500; no clipping or rounding |
 | `reference_aqi` | Stored integer comparison value for historical dates; null for projections |
 | `pollutants` | Historical pollutant context; for future estimates these values are not model inputs |
 | `baseline_sample_count` | Historical same-calendar-day rows represented by the pollutant context |
