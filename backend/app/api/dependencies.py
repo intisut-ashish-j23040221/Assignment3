@@ -42,10 +42,11 @@ def get_model_binding(request: Request) -> ProviderBinding:
 
 
 def get_prediction_service(
+    request: Request,
     data: Annotated[HistoricalDataService, Depends(get_historical_data)],
     binding: Annotated[ProviderBinding, Depends(get_model_binding)],
 ) -> PredictionService:
-    return PredictionService(data, binding)
+    return PredictionService(data, binding, request.app.state.historical_aqi_regression)
 
 
 def get_model_assessment_service(

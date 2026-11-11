@@ -21,25 +21,25 @@ const ONBOARDING_STEPS = [
   {
     step: 1,
     title: "Select a location and view current air quality",
-    body: "Choose a benchmark state to review its latest available record in the processed 2021–2023 historical dataset. This is not a live reading.",
+    body: "Choose a benchmark state to see today's AQI-history regression estimate and recent daily values. The estimate uses available 2021–2026 AQI values and calendar/location patterns.",
     page: "Current Air Quality",
   },
   {
     step: 2,
     title: "Explore historical air-quality trends using filters",
-    body: "The Historical page lets you filter the 2021–2023 processed dataset by benchmark state and date range, then examine daily or monthly AQI trends.",
+    body: "The Historical page shows actual dataset records through each state's latest available date, followed by AQI-history regression projections.",
     page: "Historical",
   },
   {
     step: 3,
     title: "Review tomorrow's forecast",
-    body: "Review the illustrative AQI profile on the Tomorrow's Forecast page. It is an example, not a live or state-specific forecast.",
+    body: "Review tomorrow's AQI-only regression estimate, trained from daily AQI values recorded during 2021–2026. It does not use current pollutant or weather readings.",
     page: "Tomorrow's Forecast",
   },
   {
     step: 4,
     title: "Complete your health profile",
-    body: "Enter your age, biological sex, BMI, health conditions, benchmark state, and estimated daily AQI exposure to receive rule-based air-quality guidance. Profile details are used for that request only and are not saved.",
+    body: "Enter your age, biological sex, BMI, and health conditions, then choose a benchmark state and today or tomorrow. AQI is predicted automatically and passed through all three models to generate guidance. Profile details are used for that request only and are not saved.",
     page: "Health Profile",
   },
   {
@@ -52,37 +52,33 @@ const ONBOARDING_STEPS = [
 
 const PAGE_TOUR_STEPS = {
   "air-quality": [
-    { step: 1, title: "Benchmark State Selector", body: "Choose one of the benchmark states to load its latest available historical record.", page: "Current Air Quality", target: '[data-tour="aqi-filters"]', placement: "bottom" },
-    { step: 2, title: "AQI Gauge", body: "Read the latest available dataset AQI and category. This is not a live reading.", page: "Current Air Quality", target: '[data-tour="aqi-gauge"]', placement: "right" },
-    { step: 3, title: "Pollutant Breakdown", body: "Compare mean concentrations using the units supplied by the dataset. Derived sub-indices are illustrative only and do not replace the stored AQI.", page: "Current Air Quality", target: '[data-tour="methodology-section"]', placement: "top" },
+    { step: 1, title: "Benchmark State Selector", body: "Choose one of the benchmark states to estimate today's AQI from historical AQI values and calendar/location patterns.", page: "Current Air Quality", target: '[data-tour="aqi-filters"]', placement: "bottom" },
+    { step: 2, title: "AQI Estimate", body: "Read the regression model's continuous AQI estimate and category. Historical pollutant context is not used as a live reading.", page: "Current Air Quality", target: '[data-tour="aqi-gauge"]', placement: "right" },
+    { step: 3, title: "Pollutant Breakdown", body: "Review historical pollutant context and illustrative reference sub-indices. These values do not determine the AQI-history regression estimate.", page: "Current Air Quality", target: '[data-tour="methodology-section"]', placement: "top" },
     { step: 4, title: "AQI Guidance", body: "Review general guidance for the displayed AQI category. It is not a personal clinical risk score.", page: "Current Air Quality", target: '[data-tour="cdc-advisory"]', placement: "left" },
   ],
   historical: [
-    { step: 1, title: "Date & Benchmark Controls", body: "Choose benchmark states and a date range to filter the 2021–2023 processed historical records.", page: "Historical", target: '[data-tour="historical-filters"]', placement: "bottom" },
-    { step: 2, title: "Daily AQI Heatmap", body: "The responsive calendar shows daily readings; combined-state dates use the maximum AQI and missing dates remain empty.", page: "Historical", target: '[data-tour="daily-heatmap"]', placement: "top" },
-    { step: 3, title: "Synchronized Historical Table", body: "Click a calendar date, or focus a cell and press Enter or Space, to filter the records below to that date.", page: "Historical", target: '[data-tour="historical-table"]', placement: "top" },
+    { step: 1, title: "Date & Benchmark Controls", body: "Filter actual dataset values through each state's latest date and AQI-history regression projections after coverage.", page: "Historical", target: '[data-tour="historical-filters"]', placement: "bottom" },
+    { step: 2, title: "Daily AQI Heatmap", body: "The heatmap covers observed and projected AQI values. Combined-state dates use the maximum state AQI.", page: "Historical", target: '[data-tour="daily-heatmap"]', placement: "top" },
+    { step: 3, title: "Historical and Projected Table", body: "Click a calendar date to inspect AQI, historical pollutant context, and whether each row is observed or projected.", page: "Historical", target: '[data-tour="historical-table"]', placement: "top" },
   ],
   forecast: [
-    { step: 1, title: "Illustrative AQI profile", body: "The chart and value are illustrative and are not a live or state-specific forecast.", page: "Tomorrow's Forecast", target: '[data-tour="forecast-plot"]', placement: "top" },
+    { step: 1, title: "Choose a location", body: "Select one of the benchmark states to view its estimate for tomorrow.", page: "Tomorrow's Forecast", target: '[data-tour="forecast-location"]', placement: "bottom" },
+    { step: 2, title: "Tomorrow's AQI estimate", body: "An AQI-only regression estimates tomorrow's value from 2021–2026 daily AQI values, location, and calendar patterns. It does not use current pollutant or weather readings.", page: "Tomorrow's Forecast", target: '[data-tour="forecast-plot"]', placement: "top" },
   ],
   profile: [
-    { step: 1, title: "Health profile", body: "Provide age, biological sex, BMI, health conditions, and an estimated daily AQI exposure for the scenario. The service uses these inputs only for this request.", page: "Health Profile", target: '[data-tour="sensitivity-form"]', placement: "top" },
+    { step: 1, title: "Personal details", body: "Enter your age, biological sex, and BMI. BMI is converted to the obesity indicator used by the advisory.", page: "Health Profile", target: '[data-tour="profile-demographics"]', placement: "right" },
+    { step: 2, title: "Health factors", body: "Select any listed conditions or current smoking status that apply. These details are used for this advisory request and are not saved.", page: "Health Profile", target: '[data-tour="profile-health-factors"]', placement: "right" },
+    { step: 3, title: "Choose location and date", body: "Select a benchmark state and whether to estimate AQI for today or tomorrow. The AQI estimate updates automatically when either selection changes.", page: "Health Profile", target: '[data-tour="profile-aqi-selection"]', placement: "left" },
+    { step: 4, title: "Generate your advisory", body: "Once the required profile details and AQI estimate are ready, choose this button to generate your personalized guidance.", page: "Health Profile", target: '[data-tour="profile-submit"]', placement: "top" },
   ],
   advisory: [
-    { step: 1, title: "Health profile", body: "Review the profile values and estimated AQI exposure used for this rule-based advisory.", page: "Health Profile", target: '[data-tour="sensitivity-form"]', placement: "top" },
+    { step: 1, title: "AQI and guidance group", body: "Review the AQI category and the guidance group used to tailor the recommendations.", page: "My Advisory", target: '[data-tour="advisory-summary"]', placement: "bottom" },
+    { step: 2, title: "Exposure zone", body: "This zone summarizes the model's assigned exposure persona. Use the recommendations below for practical guidance.", page: "My Advisory", target: '[data-tour="advisory-zone"]', placement: "bottom" },
+    { step: 3, title: "Personalised recommendations", body: "Read the practical steps suggested for your guidance group and AQI category.", page: "My Advisory", target: '[data-tour="advisory-recommendations"]', placement: "top" },
+    { step: 4, title: "Why you are seeing this advice", body: "See how your profile, the AQI category, and the recommendations connect.", page: "My Advisory", target: '[data-tour="advisory-explanation"]', placement: "top" },
   ],
 };
-
-const FORECAST_HOURLY_DATA = [
-  { time: "00:00", aqi: 95 }, { time: "01:00", aqi: 92 }, { time: "02:00", aqi: 89 },
-  { time: "03:00", aqi: 86 }, { time: "04:00", aqi: 84 }, { time: "05:00", aqi: 86 },
-  { time: "06:00", aqi: 91 }, { time: "07:00", aqi: 98 }, { time: "08:00", aqi: 105 },
-  { time: "09:00", aqi: 110 }, { time: "10:00", aqi: 114 }, { time: "11:00", aqi: 117 },
-  { time: "12:00", aqi: 118 }, { time: "13:00", aqi: 116 }, { time: "14:00", aqi: 113 },
-  { time: "15:00", aqi: 110 }, { time: "16:00", aqi: 112 }, { time: "17:00", aqi: 115 },
-  { time: "18:00", aqi: 113 }, { time: "19:00", aqi: 108 }, { time: "20:00", aqi: 104 },
-  { time: "21:00", aqi: 100 }, { time: "22:00", aqi: 97 }, { time: "23:00", aqi: 95 },
-];
 
 // ─── Mobile Drawer Navigation ──────────────────────────────────────────────────
 
@@ -243,10 +239,6 @@ export default function App() {
     setOnboarding({ mode: "global" });
   };
   const openPageTour = (activePage) => {
-    if (activePage === "advisory") {
-      setPageHistory((history) => [...history, page]);
-      setPage("profile");
-    }
     setPageGuide({ activePage });
   };
 
@@ -302,7 +294,6 @@ export default function App() {
           <Forecast
             onNavigate={handleNavClick}
             profileSaved={profileSaved}
-            hourlyData={FORECAST_HOURLY_DATA}
             onOpenPageGuide={() => openPageTour("forecast")}
           />
         )}

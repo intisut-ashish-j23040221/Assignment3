@@ -14,11 +14,20 @@ export const EPA_AQI_CATEGORIES = [
   { label: "Hazardous", range: "301–500", min: 301, max: 500, bg: "#640015", text: "#FFFFFF", weight: "font-bold", guidance: "Health warning of emergency conditions; whole population is likely affected." },
 ];
 
+export const getLocalDateString = (offsetDays = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 /**
  * Returns category metadata, colors, and accessibility text colors for a given AQI score.
  */
 export const getAQICategory = (score) => {
-  const val = Math.round(Number(score) || 0);
+  const val = Math.ceil(Number(score) || 0);
   const category = EPA_AQI_CATEGORIES.find(({ max }) => val <= max) || EPA_AQI_CATEGORIES.at(-1);
   return {
     label: category.label,

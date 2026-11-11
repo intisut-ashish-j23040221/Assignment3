@@ -16,8 +16,11 @@ def test_metadata_is_honest_and_does_not_expose_local_paths(client: TestClient) 
     assert response.status_code == 200
     body = response.json()
     assert body["dataset"]["status"] == "ready"
-    assert body["dataset"]["verified_row_count"] == 4380
-    assert body["dataset"]["version"].startswith("sha256:d0a763")
+    assert body["dataset"]["verified_row_count"] == 7844
+    assert body["dataset"]["version"].startswith("sha256:ce2791")
+    assert body["dataset"]["end_date"] == "2026-05-31"
+    assert body["dataset"]["source"]["source_file"] == "processed_latest_2021-2026.csv"
+    assert body["dataset"]["source"]["source_sha256"].startswith("d908d6")
     assert len(body["columns"]) == 15
     assert body["pollutant_units"] == {
         "pm25": "ug/m3",
@@ -43,7 +46,6 @@ def test_metadata_is_honest_and_does_not_expose_local_paths(client: TestClient) 
     }
     assert body["limitations"] and body["warnings"] == []
     assert "C:\\" not in response.text
-    assert "archive_path" not in response.text
 
 
 def test_location_contract(client: TestClient) -> None:
@@ -51,28 +53,58 @@ def test_location_contract(client: TestClient) -> None:
     assert response.status_code == 200
     rows = response.json()["items"]
     assert [row["id"] for row in rows] == ["california", "illinois", "new-york", "texas"]
-    assert all(row["record_count"] == 1095 for row in rows)
-    assert all(
-        row["start_date"] == "2021-01-01" and row["end_date"] == "2023-12-31" for row in rows
-    )
+    assert [row["record_count"] for row in rows] == [1977, 1946, 1977, 1944]
+    assert all(row["start_date"] == "2021-01-01" for row in rows)
+    assert [row["end_date"] for row in rows] == [
+        "2026-05-31",
+        "2026-04-30",
+        "2026-05-31",
+        "2026-04-30",
+    ]
 
 
 def test_latest_actual_record_units_and_provenance(client: TestClient) -> None:
     response = client.get("/api/v1/air-quality/california/latest")
     assert response.status_code == 200
     body = response.json()
-    assert body["date"] == "2023-12-31"
-    assert body["aqi"] == 90 and body["category"] == "Moderate"
+    assert body["date"] == "2026-05-31"
+    assert body["aqi"] == 80 and body["category"] == "Moderate"
     assert body["high_aqi_alert"] is False
     assert body["is_live"] is False and body["data_kind"] == "processed_historical"
-    assert body["pollutants"]["pm25"] == {
-        "mean": 9.035869565217391,
-        "max": 28.5,
-        "unit": "ug/m3",
-    }
-    assert body["pollutants"]["o3"]["max"] == 0.067
+    assert body["pollutants"]["pm25"] == {"mean": 5.4, "max": 5.4, "unit": "ug/m3"}
+    assert body["pollutants"]["o3"]["max"] == 0.064
     assert body["data_version"].startswith("sha256:")
     assert "co" not in body["pollutants"]
+
+
+def test_timeline_actual_rows_do_not_require_a_model(client: TestClient) -> None:
+    response = client.get(
+        "/api/v1/air-quality/california/records",
+        params={"start_date": "2021-01-01", "end_date": "2021-01-02"},
+    )
+    assert response.status_code == 200
+    rows = response.json()["items"]
+    assert len(rows) == 2 and rows[0]["aqi"] == 62
+    assert all(row["data_kind"] == "observed" for row in rows)
+    assert all(row["model_version"] is None for row in rows)
+
+
+def test_timeline_reports_missing_projection_model_without_hiding_actual_rows(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/api/v1/air-quality/california/records",
+        params={"start_date": "2026-05-31", "end_date": "2026-06-01"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["projection_status"] == "unavailable"
+    assert len(body["items"]) == 1
+    assert body["items"][0]["date"] == "2026-05-31"
+    assert body["items"][0]["data_kind"] == "observed"
+    assert body["warnings"] == [
+        "The A2 model provider is not ready; projected rows were not generated."
+    ]
 
 
 @pytest.mark.parametrize("day,expected", [("2021-01-01", 62), ("2023-12-31", 90)])
@@ -119,7 +151,7 @@ def test_inclusive_boundary_dates(client: TestClient, day: str, expected: int) -
             "coverage",
         ),
         (
-            {"start_date": "2023-12-31", "end_date": "2024-01-01"},
+            {"start_date": "2026-05-31", "end_date": "2026-06-01"},
             "date_out_of_coverage",
             "coverage",
         ),
@@ -215,6 +247,7 @@ def test_openapi_documents_all_four_data_endpoints(client: TestClient) -> None:
         "/api/v1/locations",
         "/api/v1/air-quality/{location_id}/latest",
         "/api/v1/air-quality/{location_id}/history",
+        "/api/v1/air-quality/{location_id}/records",
     }
     assert set(schema["paths"]) == expected | {
         "/health/live",

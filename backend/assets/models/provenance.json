@@ -15,16 +15,40 @@
     "app.py": "2d282650fe3fc520a1e23a138bcae41c1ca456827d404aa0ad1ad86a8beedbef"
   },
   "runtime_artifacts": {
-    "models/daily_aqi_regressor.joblib": "9ba0bfbeb8bae2af58d3a9cd6e3c4325b48761d8282918b853e851b6be39d2cc",
+    "models/daily_aqi_regressor.joblib": "eaee2e56effc3b312ce0ca75b55f35aca6c661975da29648fc247cedb736612e",
     "models/model1_vulnerability_gbc.joblib": "9a84107e8c739dbd0a2a6db2917849129f785adaaad1f3dc558fc9e22df843bb",
-    "models/multimodal_agglomerative.joblib": "114bb3981a271175303cf41cd1f8f13d7de8ab88294a1a71cbe539f356ac0dfe"
+    "models/multimodal_agglomerative.joblib": "77dcd2138c63ecdad9e4012f2fe3de86169373be0995ec85d2d44213925835b7"
   },
   "runtime_model_versions": {
-    "aqi_regressor": "a2-gb-9ba0bfbeb8bae2a",
+    "aqi_regressor": "a2-gb-eaee2e56effc3b3",
     "health_classifier": "a2-gbc-isotonic-9a84107e8c73",
-    "exposure_persona": "a2-agglomerative-114bb3981a27"
+    "exposure_persona": "a2-agglomerative-77dcd2138c63"
   },
-  "bundle_version": "a2-selected-three-models-v1",
+  "bundle_version": "a2-latest-2021-2026-three-models-v2",
+  "latest_aqi_training": {
+    "dataset_file": "assets/data/processed_daily_aqi_2021_2026.csv",
+    "dataset_sha256": "ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca",
+    "rows": 7844,
+    "date_range": [
+      "2021-01-01",
+      "2026-05-31"
+    ],
+    "regressor_training_rows": 7844,
+    "temporal_validation": {
+      "holdout_year": 2026,
+      "test_rows": 540,
+      "mae": 0.3071773972174743,
+      "rmse": 0.49277797812284757,
+      "r2": 0.9995477348709136
+    },
+    "persona_model_training_rows": 5000,
+    "persona_simulated_rows": 25000
+  },
+  "health_classifier_training": {
+    "status": "retained-existing",
+    "model_sha256": "9a84107e8c739dbd0a2a6db2917849129f785adaaad1f3dc558fc9e22df843bb",
+    "dataset_member": "processed_data/processed_health_data_2021_2023.csv"
+  },
   "training_notebook_runtime": {
     "python": "3.13.14",
     "numpy": "2.4.6",
@@ -40,9 +64,10 @@
   },
   "authority": "User authorized the supplied A2 artifacts as the trained-model baseline; this does not assert Cheng Wei approval.",
   "limits": [
-    "The AQI regressor estimates a project-derived historical index from same-day pollutants; it is not a validated future forecast.",
+    "The AQI regressor is trained on the 2021–2026 processed AQI data and estimates a project-derived index from same-day pollutants; it is not a validated future forecast.",
     "The classifier target is self-reported fair/poor general health, not pollution-caused harm or diagnosis.",
-    "The persona model is fitted on simulated vulnerability/AQI combinations; new inputs use nearest-centroid assignment and have no clinical validation.",
+    "The classifier uses separate health-survey training data and is not trained on the AQI dataset.",
+    "The persona model was refitted using latest AQI estimates and simulated vulnerability/AQI combinations; new inputs use nearest-centroid assignment and have no clinical validation.",
     "Evaluation metrics are recomputed from the available processed datasets and do not establish clinical validity."
   ],
   "recomputed_metrics": {
@@ -53,16 +78,17 @@
       "pr_auc": 0.4341,
       "f1_at_0_20": 0.45544
     },
-    "aqi_regressor_app_data_split": {
-      "mae": 0.87882,
-      "rmse": 2.9453,
-      "r2": 0.99342
+    "aqi_regressor_2026_temporal_holdout": {
+      "test_rows": 540,
+      "mae": 0.3071773972174743,
+      "rmse": 0.49277797812284757,
+      "r2": 0.9995477348709136
     },
     "persona_model_synthetic_training": {
       "training_rows": 5000,
-      "silhouette": 0.41985,
-      "davies_bouldin": 0.7963,
-      "calinski_harabasz": 1345.46
+      "silhouette": 0.45690991991369767,
+      "davies_bouldin": 0.8088278386526428,
+      "calinski_harabasz": 1653.9778602965089
     }
   }
 }

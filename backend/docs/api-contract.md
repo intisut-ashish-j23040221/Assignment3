@@ -1,7 +1,8 @@
 # Historical and health API contracts
 
-All four resources use GET and are documented at /docs and /openapi.json.
-They return JSON, include X-Request-ID, and never represent live observations or model predictions.
+Historical data resources use GET and are documented at /docs and /openapi.json. They return JSON
+and include X-Request-ID. Actual dataset rows and AQI-history regression projections are
+distinguished; none represents a live observation.
 POST contracts are documented in [prediction-api.md](prediction-api.md). The `a2_aqi` provider
 loads the selected three-model A2 bundle; the default `unavailable` setting disables model
 operations.
@@ -9,33 +10,33 @@ operations.
 ## GET /api/v1/metadata
 
 No parameters. Returns dataset ID/version/status, expected and verified row counts, date coverage,
-archive/member checksums, columns/types/units, categories, supported granularities, capabilities,
+source and processed-data checksums, columns/types/units, categories, supported granularities, capabilities,
 model status, quality results, limitations and warnings.
 
 200 example excerpt with the default disabled model provider (columns/quality/limitations and
 other unchanged fields omitted here). With `a2_aqi`, historical AQI, health-vulnerability and
-persona-estimation capabilities are true; the ready model versions are `a2-gb-9ba0bfbeb8bae2a`,
-`a2-gbc-isotonic-9a84107e8c73` and `a2-agglomerative-114bb3981a27`, with bundle
-`a2-selected-three-models-v1`. `personalized_advisories` means the model-enabled historical
-assessment and separate rule-based guidance are available. `evaluation_metrics` remains null in
+persona-estimation capabilities are true; the refreshed regressor and persona model versions are
+`a2-gb-eaee2e56effc3b3` and `a2-agglomerative-77dcd2138c63`, while the retained health classifier
+is `a2-gbc-isotonic-9a84107e8c73`. The bundle is
+`a2-latest-2021-2026-three-models-v2`. `personalized_advisories` means the model-enabled historical or
+today/tomorrow AQI-history assessment and separate rule-based guidance are available. `evaluation_metrics` remains null in
 the public response; recomputed values and their limits are documented in the model provenance:
 
 ~~~json
 {
   "dataset": {
-    "id": "phas-a2-processed-daily-aqi-2021-2023",
-    "version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+    "id": "phas-processed-daily-aqi-2021-2026",
+    "version": "sha256:ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca",
     "status": "ready",
     "start_date": "2021-01-01",
-    "end_date": "2023-12-31",
-    "expected_row_count": 4380,
-    "verified_row_count": 4380,
+    "end_date": "2026-05-31",
+    "expected_row_count": 7844,
+    "verified_row_count": 7844,
     "source": {
-      "archive_name": "Assignment-2-BoonPin_DataProcessing (4).zip",
-      "archive_sha256": "0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9",
-      "archive_member": "Assignment-2-BoonPin_DataProcessing/processed_data/processed_daily_aqi_2021_2023.csv",
-      "csv_sha256": "d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
-      "processing_notebook": "Assignment-2-BoonPin_DataProcessing/AQI_2021_2023.ipynb"
+      "source_file": "processed_latest_2021-2026.csv",
+      "source_sha256": "d908d616e524e476e51ced6c5ec9354d277c1cf1db12504a704c4cf1e1f6074f",
+      "csv_sha256": "ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca",
+      "processing_notebook": "data_clean/AQI_2021_2023.ipynb"
     }
   },
   "pollutant_units": {
@@ -73,10 +74,13 @@ an explanatory warning. Missing or invalid provenance returns 503. An expected c
 claim that unavailable data have been verified.
 
 `user_supplied_aqi_guidance` is always true: it indicates that the user-entered exposure-scenario
-guidance endpoint is available without the historical AQI model. `personalized_advisories` remains
-the capability for model-backed historical advisory requests. The exposure route remains
+guidance endpoint is available without the historical AQI model. `personalized_advisories` indicates model-backed historical and seasonal advisory requests. The exposure route remains
 model-independent by default; clients can explicitly request Models 1/3 for an entered-AQI
 scenario, in which case the provider must be ready.
+
+`future_forecasting=false` means the project has no validated forecast model. A separate
+AQI-history regression projection endpoint is available when the three-model provider is ready; its
+limitations and data source are explicit in each response.
 
 ## GET /api/v1/locations
 
@@ -89,29 +93,29 @@ No parameters. 200 contains all supported locations, actual record counts and in
       "id": "california",
       "name": "California",
       "start_date": "2021-01-01",
-      "end_date": "2023-12-31",
-      "record_count": 1095
+      "end_date": "2026-05-31",
+      "record_count": 1977
     },
     {
       "id": "illinois",
       "name": "Illinois",
       "start_date": "2021-01-01",
-      "end_date": "2023-12-31",
-      "record_count": 1095
+      "end_date": "2026-04-30",
+      "record_count": 1946
     },
     {
       "id": "new-york",
       "name": "New York",
       "start_date": "2021-01-01",
-      "end_date": "2023-12-31",
-      "record_count": 1095
+      "end_date": "2026-05-31",
+      "record_count": 1977
     },
     {
       "id": "texas",
       "name": "Texas",
       "start_date": "2021-01-01",
-      "end_date": "2023-12-31",
-      "record_count": 1095
+      "end_date": "2026-04-30",
+      "record_count": 1944
     }
   ]
 }
@@ -130,40 +134,40 @@ Pollutants retain the source units and separate mean/maximum values.
 ~~~json
 {
   "location_id": "california",
-  "date": "2023-12-31",
-  "aqi": 90,
+  "date": "2026-05-31",
+  "aqi": 80,
   "category": "Moderate",
   "high_aqi_alert": false,
   "pollutants": {
     "pm25": {
-      "mean": 9.035869565217391,
-      "max": 28.5,
+      "mean": 5.4,
+      "max": 5.4,
       "unit": "ug/m3"
     },
     "pm10": {
-      "mean": 14.793103448275861,
-      "max": 36,
+      "mean": 10.0,
+      "max": 10.0,
       "unit": "ug/m3"
     },
     "no2": {
-      "mean": 8.50628085106383,
-      "max": 36.9,
+      "mean": 8.662963,
+      "max": 29.5,
       "unit": "ppb"
     },
     "o3": {
-      "mean": 0.021767083916083917,
-      "max": 0.067,
+      "mean": 0.057041999999999995,
+      "max": 0.064,
       "unit": "ppm"
     },
     "so2": {
-      "mean": 0.2714651904761905,
-      "max": 2,
+      "mean": 1.5,
+      "max": 1.8,
       "unit": "ppb"
     }
   },
   "data_kind": "processed_historical",
   "is_live": false,
-  "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+  "data_version": "sha256:ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca"
 }
 ~~~
 
@@ -220,7 +224,7 @@ Actual 200 response:
   },
   "data_kind": "processed_historical",
   "is_live": false,
-  "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+  "data_version": "sha256:ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca"
 }
 ~~~
 
@@ -281,12 +285,34 @@ GET /api/v1/air-quality/california/history?start_date=2021-12-30&end_date=2022-0
   },
   "data_kind": "processed_historical",
   "is_live": false,
-  "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+  "data_version": "sha256:ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca"
 }
 ~~~
 
 The two bucket means are 45.5 and 55, but the overall mean is 48.666666666666664 because the
 buckets contain two days and one day. The response retains numeric precision for client formatting.
+
+## GET /api/v1/air-quality/{location_id}/records
+
+This daily-record endpoint supports the History page's full 2021-through-today view:
+
+- `start_date` and `end_date` are required inclusive ISO dates.
+- The range must start on or after 2021-01-01 and end no later than today.
+- Actual records come directly from the verified CSV through each state's latest available date
+  (partial 2026 coverage).
+- Later dates are estimated by a Random Forest AQI-history regression when the model provider is ready. It was
+  trained directly on all available 2021–2026 daily AQI targets with location and calendar features.
+- Projected pollutant means/maxima use the average same-calendar-day profile from available years
+  (February 29 uses February 28 and March 1); these values are context, not model inputs.
+- Each row identifies `data_kind`, model version, baseline sample count, AQI category, alert state
+  and all five pollutant mean/max pairs. It does not claim projected values were observed.
+- `projection_status` is `not_requested`, `ready` or `unavailable`. If the provider is unavailable,
+  actual rows are still returned with `projection_status="unavailable"` and a warning; projected
+  rows are not fabricated. Model execution failures still return a normal error response.
+
+The existing `/history` endpoint remains the actual-only aggregation API and its date range remains
+within the CSV coverage. `future_forecasting=false` in metadata is intentional: this historical
+projection is not a validated forecast.
 
 ### Errors
 
@@ -306,7 +332,7 @@ Errors use the shared JSON envelope:
     "code": "date_out_of_coverage",
     "message": "Requested dates must fall within location coverage.",
     "details": [
-      {"field": "query", "message": "Available dates: 2021-01-01 through 2023-12-31."}
+      {"field": "query", "message": "Available dates: 2021-01-01 through 2026-05-31."}
     ],
     "request_id": "<server-generated-id>"
   }

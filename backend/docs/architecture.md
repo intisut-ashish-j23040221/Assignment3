@@ -42,8 +42,9 @@ It stores records as immutable tuples behind a read-only mapping. Requests do no
 History filters days first, then groups by calendar day, month or year. Both interval ends are
 inclusive. Partial buckets retain their actual counts. Summary means use all selected daily records,
 which prevents unequal months from receiving equal weight. Gaps are empty results, never invented zeros.
-The current verified dataset has no missing dates. Standard-library processing is sufficient for
-4,380 rows; a database or extra dataframe layer would add complexity without a demonstrated need.
+The current verified dataset has two missing Texas dates in April 2026; those gaps are not
+imputed. Standard-library processing is sufficient for 7,844 rows; a database or extra dataframe
+layer would add complexity without a demonstrated need.
 
 ## AQI model inputs and outputs
 

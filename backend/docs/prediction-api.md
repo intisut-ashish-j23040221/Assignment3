@@ -1,19 +1,23 @@
 # Prediction and advisory API contracts
 
 All POST routes require `Content-Type: application/json`. Enable `PHAS_MODEL_PROVIDER=a2_aqi`
-with the model lock installed for historical AQI predictions and historical advisories. The
-user-entered exposure scenario route uses rule-based guidance by default; its optional Model 1/3
-assessment requires the provider.
+with the model lock installed for historical AQI estimates, today/tomorrow AQI-history regression projections,
+and historical or today/tomorrow advisories. The user-entered exposure scenario route uses rule-based guidance by
+default; its optional Model 1/3 assessment requires the provider.
 All responses, including errors and redirects, use `Cache-Control: no-store` and `X-Request-ID`.
 
-## Historical prediction and advisory input rules
+## AQI estimate and advisory input rules
 
 - `location_id`: required string, 1â€“64 characters; choose an ID from `/api/v1/locations`.
-- `date`: required existing historical date, exactly `YYYY-MM-DD`.
+- `date`: required ISO date. Historical inputs cover each state's available 2021–2026 records.
+  Later inputs are limited to today or tomorrow and use a Random Forest AQI-history regression trained on the
+  available 2021–2026 daily AQI targets.
 - Unknown fields are rejected. Clients cannot supply pollutant values, reference AQI, categories,
   model versions, file paths or a vulnerability score.
-- The selected record is exact: no latest-day, nearest-day or hardcoded-location substitution.
-- All output is a historical scenario. Nothing is a live alert, forecast or individual risk prediction.
+- Historical estimates use the exact selected record's pollutant fields. Future AQI estimates use
+  location and calendar features with the historical daily AQI targets; they do not use live
+  pollutant or weather measurements.
+- Future estimates are model projections, not live readings or validated weather-aware forecasts.
 
 ## POST /api/v1/predictions/aqi
 
@@ -23,18 +27,23 @@ Request:
 {"location_id":"california","date":"2021-01-01"}
 ```
 
-The genuine trained A2 regressor returns a continuous estimate. The stored reference AQI is attached
-after inference for comparison; it never enters the model. The successful contract is unchanged.
+For dates covered by the processed dataset, the refreshed AQI regressor uses the selected record's
+pollutant fields. The
+stored reference AQI is attached after inference for comparison and never enters the model. For
+today/tomorrow, a separate Random Forest regressor uses location and calendar features and
+was trained directly on all available daily AQI targets from 2021–2026. `reference_aqi` is null.
 
 | Field | Meaning |
 | --- | --- |
 | `estimated_aqi` | Finite model output, 0â€“500; no clipping or rounding |
-| `reference_aqi` | Stored integer comparison value |
-| `model_version` | Must match the initialized provider metadata |
-| `location_id`, `date` | Exact selected historical record |
-| `prediction_kind` | `historical_same_day_estimate` |
-| `data_version`, `data_kind`, `is_live` | CSV SHA-256 version, `processed_historical`, `false` |
-| `warnings` | Historical/model limitations |
+| `reference_aqi` | Stored integer comparison value for historical dates; null for projections |
+| `pollutants` | Historical pollutant context; for future estimates these values are not model inputs |
+| `baseline_sample_count` | Historical same-calendar-day rows represented by the pollutant context |
+| `model_version` | Refreshed A2 model version for historical estimates; `aqi-history-rf-2021-2026-v3` for projections |
+| `location_id`, `date` | Exact selected state and requested date |
+| `prediction_kind` | `historical_same_day_estimate` or `aqi_history_regression` |
+| `data_version`, `data_kind`, `is_live` | CSV SHA-256, source kind and always `false` |
+| `warnings` | Data-source and model limitations |
 
 Actual complete 200 response:
 
@@ -42,21 +51,33 @@ Actual complete 200 response:
 {
   "location_id": "california",
   "date": "2021-01-01",
-  "data_version": "sha256:d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24",
+  "data_version": "sha256:ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca",
   "data_kind": "processed_historical",
   "is_live": false,
   "warnings": [
     "Historical same-day estimation from processed pollutant measurements; not a live reading or a future forecast.",
-    "AQI reconstructs a project-derived historical index from same-day processed pollutants; it is not a validated future forecast.",
-    "Model 1 predicts VULNERABLE_HEALTH, a self-reported fair/poor general-health target; it does not predict pollution-caused harm or diagnose a condition.",
-    "Model 3 was fitted on simulated vulnerability/AQI combinations. New samples are assigned to the nearest fitted cluster centroid; personas are descriptive, not clinically validated."
+    "AQI is a project-derived index reconstructed from processed pollutants; it is not an official EPA AQI value.",
+    "Model 1 predicts VULNERABLE_HEALTH, a self-reported fair/poor general-health target; it does not predict pollution-caused harm or diagnose a condition. It uses separate health-survey training data and is not retrained from the AQI dataset.",
+    "Model 3 was refitted using the 2021–2026 AQI model outputs and simulated vulnerability probabilities. New samples are assigned to the nearest fitted cluster centroid; personas are descriptive, not clinically validated."
   ],
   "prediction_kind": "historical_same_day_estimate",
-  "estimated_aqi": 61.94636884631777,
+  "estimated_aqi": 61.98191987741626,
   "reference_aqi": 62,
-  "model_version": "a2-gb-9ba0bfbeb8bae2a"
+  "pollutants": {
+    "pm25": {"mean": 14.94017094017094, "max": 30.9, "unit": "ug/m3"},
+    "pm10": {"mean": 18.82051282051282, "max": 54.0, "unit": "ug/m3"},
+    "no2": {"mean": 9.602201132653061, "max": 36.6, "unit": "ppb"},
+    "o3": {"mean": 0.01983703896103896, "max": 0.044, "unit": "ppm"},
+    "so2": {"mean": 0.594173375, "max": 3.0, "unit": "ppb"}
+  },
+  "baseline_sample_count": 1,
+  "model_version": "a2-gb-eaee2e56effc3b3"
 }
 ```
+
+For dates after each state's latest available record, the response uses `data_kind="seasonal_projection"`,
+`prediction_kind="aqi_history_regression"`, and `reference_aqi=null`. The pollutant values are
+historical context only; the AQI estimate uses daily AQI targets, location, and calendar features.
 
 ## POST /api/v1/advisories
 
@@ -92,27 +113,31 @@ simulated training combinations and nearest-centroid assignment for new inputs. 
 both model versions and the assignment method. See [rules and source mapping](advisory-guidance.md)
 for guidance logic, population limits and interpretation.
 
-### Historical advisory response
+### Advisory response
 
 The successful `/api/v1/advisories` response includes all guidance fields plus the genuine AQI
-estimate and the Model 1/3 assessment:
+estimate and the Model 1/3 assessment. Historical dates use the exact processed pollutant record; today and tomorrow use the AQI-history
+regression. Both forms run all three models, passing the same predicted AQI to the classifier,
+clusterer and guidance rules.
 
 | Field | Meaning |
 | --- | --- |
 | `estimated_aqi`, `model_version` | Continuous output and version of the genuine Model 2 regressor |
+| `data_kind`, `prediction_kind` | Historical record or seasonal projection advisory |
+| `pollutants`, `baseline_sample_count` | Model 2 pollutant inputs and source sample count |
 | `model_assessment.health_vulnerability` | Model 1 probability, 0.20 threshold and declared self-reported-health target |
 | `model_assessment.exposure_persona` | Model 3 descriptive cluster/zone and nearest-centroid assignment method |
 | `category_aqi`, `aqi_category`, `category_method` | Ceiling and resulting guidance category; the estimate itself is unchanged |
 | `recommendations`, `guidance_sources`, `guidance_kind`, `guidance_version` | Separate deterministic AirNow-based rules and sources |
-| `warnings` | Historical-data, model, guidance and non-clinical limitations |
+| `warnings` | Data-source, model, guidance and non-clinical limitations |
 
 The actual 200 response contains no echoed profile. The `model_assessment` excerpt below shows its
 shape; model probabilities and personas are not pollution-harm or clinical predictions:
 
 ```json
 {
-  "estimated_aqi": 61.94636884631777,
-  "model_version": "a2-gb-9ba0bfbeb8bae2a",
+  "estimated_aqi": 61.98191987741626,
+  "model_version": "a2-gb-eaee2e56effc3b3",
   "model_assessment": {
     "health_vulnerability": {
       "probability": 0.06713602268263401,
@@ -123,12 +148,12 @@ shape; model probabilities and personas are not pollution-harm or clinical predi
       "model_version": "a2-gbc-isotonic-9a84107e8c73"
     },
     "exposure_persona": {
-      "cluster_id": 2,
-      "severity_rank": 2,
-      "zone": "Yellow Zone",
-      "interaction_index": 4.158832823973202,
+      "cluster_id": 1,
+      "severity_rank": 1,
+      "zone": "Green Zone",
+      "interaction_index": 4.161219578803422,
       "assignment_method": "nearest_cluster_centroid",
-      "model_version": "a2-agglomerative-114bb3981a27"
+      "model_version": "a2-agglomerative-77dcd2138c63"
     }
   }
 }
@@ -136,7 +161,8 @@ shape; model probabilities and personas are not pollution-harm or clinical predi
 
 ## POST /api/v1/advisories/exposure
 
-The Health Profile page can request guidance for an explicitly user-entered AQI exposure scenario.
+The separate exposure endpoint remains available for clients needing guidance for an explicitly
+user-entered AQI exposure scenario.
 This endpoint uses the same strict profile contract but does not require a historical date:
 
 ```json
@@ -167,10 +193,10 @@ is a scenario, not a measured reading or forecast, and profile details are not s
 
 ### Contract and metadata
 
-The existing nine-field profile request and historical GET contracts remain intact. Historical
-advisories include a validated Model 1/3 assessment, while the user-entered scenario includes it only
-when explicitly requested. `/metadata` exposes each model version and its capabilities.
-`personalized_advisories=true` means the model-enabled historical assessment and separate
+The existing nine-field profile request and historical GET contracts remain intact. Historical and
+today/tomorrow advisories include validated Model 1/3 assessments, while the user-entered scenario
+includes them only when explicitly requested. `/metadata` exposes each model version and its
+capabilities. `personalized_advisories=true` means model-enabled historical and seasonal advisories plus separate
 rule-based guidance are available; it does not mean the models are clinically validated.
 
 ## Errors and failure order

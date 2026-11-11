@@ -61,6 +61,9 @@ class RecordingProvider:
         # Cast deliberately permits invalid objects in isolated output-validation tests.
         return cast(AQIEstimate, self.aqi_output)
 
+    def predict_aqi_batch(self, environments: list[EnvironmentInput]) -> list[AQIEstimate]:
+        return [self.predict_aqi(environment) for environment in environments]
+
     def assess_exposure(self, profile: HealthProfile, estimated_aqi: float) -> ModelAssessment:
         self.assessment_calls.append((profile, estimated_aqi))
         if self.error is not None:

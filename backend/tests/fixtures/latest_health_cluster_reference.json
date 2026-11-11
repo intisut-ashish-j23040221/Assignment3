@@ -1,0 +1,77 @@
+{
+  "description": "Synthetic health profiles for numerical tests only. AQI records are genuine; these are not linked patient/exposure cases or medically validated advice.",
+  "cases": [
+    {
+      "profile": {
+        "AGE_YEARS": 18,
+        "IS_FEMALE": 0,
+        "IS_OBESE": 0,
+        "HAS_ASTHMA": 0,
+        "HAS_COPD": 0,
+        "HAS_HEART_DISEASE": 0,
+        "HAS_HYPERTENSION": 0,
+        "HAS_DIABETES": 0,
+        "IS_CURRENT_SMOKER": 0
+      },
+      "historical_state": "California",
+      "historical_date": "2021-01-01",
+      "probability": 0.028088390387015466,
+      "aqi": 61.98191987741626,
+      "cluster_id": 1
+    },
+    {
+      "profile": {
+        "AGE_YEARS": 65,
+        "IS_FEMALE": 1,
+        "IS_OBESE": 1,
+        "HAS_ASTHMA": 1,
+        "HAS_COPD": 1,
+        "HAS_HEART_DISEASE": 0,
+        "HAS_HYPERTENSION": 1,
+        "HAS_DIABETES": 0,
+        "IS_CURRENT_SMOKER": 0
+      },
+      "historical_state": "California",
+      "historical_date": "2021-06-02",
+      "probability": 0.5518501369591805,
+      "aqi": 178.96521583048713,
+      "cluster_id": 3
+    },
+    {
+      "profile": {
+        "AGE_YEARS": 85,
+        "IS_FEMALE": 1,
+        "IS_OBESE": 1,
+        "HAS_ASTHMA": 1,
+        "HAS_COPD": 1,
+        "HAS_HEART_DISEASE": 1,
+        "HAS_HYPERTENSION": 1,
+        "HAS_DIABETES": 1,
+        "IS_CURRENT_SMOKER": 1
+      },
+      "historical_state": "Texas",
+      "historical_date": "2023-12-31",
+      "probability": 0.8407918869748154,
+      "aqi": 55.798288500107574,
+      "cluster_id": 0
+    },
+    {
+      "profile": {
+        "AGE_YEARS": 18,
+        "IS_FEMALE": 0,
+        "IS_OBESE": 0,
+        "HAS_ASTHMA": 0,
+        "HAS_COPD": 0,
+        "HAS_HEART_DISEASE": 0,
+        "HAS_HYPERTENSION": 0,
+        "HAS_DIABETES": 0,
+        "IS_CURRENT_SMOKER": 0
+      },
+      "historical_state": "California",
+      "historical_date": "2026-05-31",
+      "probability": 0.028088390387015466,
+      "aqi": 80.00594319018629,
+      "cluster_id": 1
+    }
+  ]
+}

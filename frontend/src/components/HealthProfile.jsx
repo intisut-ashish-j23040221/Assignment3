@@ -1,6 +1,7 @@
 // frontend/src/components/HealthProfile.jsx
 import React, { useState, useEffect } from "react";
-import { submitExposureAdvisoryRequest } from "../api/client";
+import { submitAdvisoryRequest, submitAqiPrediction } from "../api/client";
+import { getAQICategory, getLocalDateString } from "../utils/aqi";
 import { PageGuideButton } from "./ui";
 
 // Nielsen H4 & Brand tokens:
@@ -39,9 +40,9 @@ function Field({ label, hint, children }) {
   );
 }
 
-function Card({ children, className = "" }) {
+function Card({ children, className = "", ...props }) {
   return (
-    <div className={`border border-gray-300 bg-white p-4 ${className}`}>
+    <div className={`border border-gray-300 bg-white p-4 ${className}`} {...props}>
       {children}
     </div>
   );
@@ -85,15 +86,18 @@ export default function HealthProfile({
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState("");
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [aqiPrediction, setAqiPrediction] = useState(null);
+  const [predictionLoading, setPredictionLoading] = useState(true);
+  const [predictionError, setPredictionError] = useState("");
 
-  const [age, setAge] = useState("42");
+  const [age, setAge] = useState("");
   const [ageTouched, setAgeTouched] = useState(false);
-  const [isFemale, setIsFemale] = useState("0");
-  const [bmi, setBmi] = useState("24.5");
+  const [isFemale, setIsFemale] = useState("");
+  const [bmi, setBmi] = useState("");
   const [bmiTouched, setBmiTouched] = useState(false);
 
   // Comorbidities Checklist (multi-select)
-  const [hasAsthma, setHasAsthma] = useState(true);
+  const [hasAsthma, setHasAsthma] = useState(false);
   const [hasCopd, setHasCopd] = useState(false);
   const [hasHypertension, setHasHypertension] = useState(false);
   const [hasHeartDisease, setHasHeartDisease] = useState(false);
@@ -101,8 +105,8 @@ export default function HealthProfile({
   const [isSmoker, setIsSmoker] = useState(false);
 
   const [state, setState] = useState("California");
-  const [aqiExposure, setAqiExposure] = useState("75");
-  const [aqiTouched, setAqiTouched] = useState(false);
+  const [predictionDay, setPredictionDay] = useState("today");
+  const predictionDate = getLocalDateString(predictionDay === "tomorrow" ? 1 : 0);
 
   // Nielsen H3: User Control & Freedom (2-step reset confirmation)
   const [resetPending, setResetPending] = useState(false);
@@ -113,17 +117,34 @@ export default function HealthProfile({
   const bmiNum = Number(bmi);
   const bmiError = !Number.isFinite(bmiNum) || bmiNum < 10 || bmiNum > 70;
   const isObese = Number.isFinite(bmiNum) && bmiNum >= 30;
-  const aqiNum = Number(aqiExposure);
-  const aqiError =
-    aqiExposure === "" || !Number.isFinite(aqiNum) || aqiNum < 0 || aqiNum > 500;
-  const hasFormErrors = ageError || isFemaleError || bmiError || aqiError;
+  const hasFormErrors = ageError || isFemaleError || bmiError;
+  const predictedCategory = aqiPrediction
+    ? getAQICategory(aqiPrediction.estimated_aqi)
+    : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setPredictionLoading(true);
+    setAqiPrediction(null);
+    setPredictionError("");
+    submitAqiPrediction(state, predictionDate, controller.signal)
+      .then(setAqiPrediction)
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setPredictionError(error.message || "Unable to estimate AQI for this selection.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPredictionLoading(false);
+      });
+    return () => controller.abort();
+  }, [state, predictionDate]);
 
   const handleSave = async () => {
     setFormSubmitted(true);
     setAgeTouched(true);
     setBmiTouched(true);
-    setAqiTouched(true);
-    if (hasFormErrors) return;
+    if (hasFormErrors || !aqiPrediction) return;
 
     setLoading(true);
     setApiError("");
@@ -143,7 +164,7 @@ export default function HealthProfile({
         is_current_smoker: isSmoker,
       };
 
-      const result = await submitExposureAdvisoryRequest(state, aqiNum, profile);
+      const result = await submitAdvisoryRequest(state, predictionDate, profile);
       if (setPredictionResult) {
         setPredictionResult(result);
       }
@@ -170,21 +191,20 @@ export default function HealthProfile({
 
   const handleResetRequest = () => setResetPending(true);
   const handleResetConfirm = () => {
-    setAge("42");
+    setAge("");
     setAgeTouched(false);
-    setIsFemale("0");
-    setBmi("24.5");
+    setIsFemale("");
+    setBmi("");
     setBmiTouched(false);
     setFormSubmitted(false);
-    setHasAsthma(true);
+    setHasAsthma(false);
     setHasCopd(false);
     setHasHypertension(false);
     setHasHeartDisease(false);
     setHasDiabetes(false);
     setIsSmoker(false);
     setState("California");
-    setAqiExposure("75");
-    setAqiTouched(false);
+    setPredictionDay("today");
     setResetPending(false);
     setAdvisoryReady(false);
     if (onProfileReset) onProfileReset();
@@ -242,7 +262,7 @@ export default function HealthProfile({
 
       <Card className="mb-4 bg-gray-50">
         <p className="text-sm text-black">
-          Enter your profile and estimated AQI exposure for rule-based air-quality guidance plus the Assignment 2 model assessment. BMI is converted to the obesity flag expected by Model 1. Your inputs are used for this request only and are not saved.
+          Enter your health profile and choose a state and day. AQI is predicted automatically, then the regression, classification, and clustering models are used together to prepare your advisory. BMI is converted to the obesity flag expected by Model 1. Your profile is used for this request only and is not saved.
         </p>
       </Card>
 
@@ -251,7 +271,7 @@ export default function HealthProfile({
         <div className="flex flex-col gap-6">
 
           {/* Group 1: Personal           Demographics (CDC NHIS Microdata Cohort) */}
-          <fieldset>
+          <fieldset data-tour="profile-demographics">
             <legend className="text-xs font-mono text-[#294A70] uppercase tracking-widest border-b-2 border-[#294A70]/20 w-full pb-1 mb-4">
               Personal demographics
             </legend>
@@ -309,7 +329,7 @@ export default function HealthProfile({
                     min={10}
                     max={70}
                     step="0.1"
-                    placeholder="24.5"
+                    placeholder="e.g. 24.5"
                     className={`border text-sm px-3 w-full md:w-36 font-mono min-h-[44px] ${
                       bmiTouched && bmiError ? "border-red-500 bg-red-50" : "border-gray-400"
                     }`}
@@ -330,7 +350,7 @@ export default function HealthProfile({
           </fieldset>
 
           {/* Group 2: Clinical Conditions & Tobacco (Comorbidities Checklist) */}
-          <fieldset>
+          <fieldset data-tour="profile-health-factors">
             <legend className="text-xs font-mono text-[#294A70] uppercase tracking-widest border-b-2 border-[#294A70]/20 w-full pb-1 mb-4">
               Chronic Clinical Conditions & Tobacco Use (Check all that apply)
             </legend>
@@ -400,13 +420,13 @@ export default function HealthProfile({
             </div>
           </fieldset>
 
-          {/* Group 3: Exposure scenario */}
-          <fieldset>
+          {/* Group 3: Predicted AQI */}
+          <fieldset data-tour="profile-aqi-selection">
             <legend className="text-xs font-mono text-[#294A70] uppercase tracking-widest border-b-2 border-[#294A70]/20 w-full pb-1 mb-4">
-              Environmental Exposure & Benchmark State
+              Predicted Air Quality & Benchmark State
             </legend>
             <div className="flex flex-col gap-4">
-              <Field label="Target Benchmark State" hint="Location context for this user-entered scenario">
+              <Field label="Benchmark State">
                 <select
                   value={state}
                   onChange={(e) => setState(e.target.value)}
@@ -418,55 +438,60 @@ export default function HealthProfile({
                   <option value="New York">New York</option>
                 </select>
               </Field>
-              <Field label="Estimated Daily AQI Exposure" hint="Range: 0 to 500 (US EPA AQI scale)">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <input
-                    type="number"
-                    value={aqiExposure}
-                    onChange={(e) => {
-                      setAqiExposure(e.target.value);
-                      setAqiTouched(true);
-                    }}
-                    onBlur={() => setAqiTouched(true)}
-                    min={0}
-                    max={500}
-                    step={1}
-                    className={`min-h-[44px] w-full border px-3 text-sm font-mono sm:w-24 ${
-                      aqiTouched && aqiError ? "border-red-500 bg-red-50" : "border-gray-400"
-                    }`}
-                    aria-label="Estimated Daily AQI Exposure"
-                  />
-                  <input
-                    type="range"
-                    value={aqiError ? 0 : aqiNum}
-                    onChange={(e) => {
-                      setAqiExposure(e.target.value);
-                      setAqiTouched(true);
-                    }}
-                    min={0}
-                    max={500}
-                    step={1}
-                    className="w-full max-w-xs accent-[#294A70]"
-                    aria-label="Adjust estimated daily AQI exposure"
-                  />
-                </div>
-                {aqiTouched && aqiError && (
-                  <span className="text-xs text-red-600 font-medium">
-                    Enter an AQI exposure value from 0 to 500.
-                  </span>
-                )}
+              <Field label="AQI prediction date">
+                <select
+                  value={predictionDay}
+                  onChange={(event) => setPredictionDay(event.target.value)}
+                  className="min-h-[44px] w-full border border-gray-400 bg-white px-3 text-sm md:w-56"
+                >
+                  <option value="today">Today ({getLocalDateString()})</option>
+                  <option value="tomorrow">Tomorrow ({getLocalDateString(1)})</option>
+                </select>
               </Field>
+              <div className="border border-gray-300 bg-gray-50 p-3" aria-live="polite">
+                <p className="text-xs font-medium text-[#294A70]">
+                  Predicted AQI · {state} · {predictionDate}
+                </p>
+                {predictionLoading ? (
+                  <p className="mt-1 text-sm text-gray-600">
+                    Calculating AQI with the regression model…
+                  </p>
+                ) : aqiPrediction ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="text-2xl font-bold text-black">
+                      {aqiPrediction.estimated_aqi.toFixed(1)}
+                    </span>
+                    <span
+                      className="px-2 py-1 text-xs font-medium"
+                      style={{
+                        backgroundColor: predictedCategory.color,
+                        color: predictedCategory.text,
+                      }}
+                    >
+                      {predictedCategory.label}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-red-700" role="alert">
+                    {predictionError || "AQI prediction is unavailable."}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-gray-600">
+                  This predicted AQI is used automatically by your advisory. The seasonal
+                  estimate is not a live reading or validated forecast.
+                </p>
+              </div>
             </div>
           </fieldset>
 
           {/* Action CTAs */}
-          <div className="border-t border-gray-200 pt-4">
+          <div className="border-t border-gray-200 pt-4" data-tour="profile-submit">
             <PrimaryButton
               onClick={handleSave}
               className="w-full md:w-auto"
-              disabled={loading}
+              disabled={loading || predictionLoading || !aqiPrediction}
             >
-              {loading ? "Calculating advisory..." : "Run Advisory"}
+              {loading ? "Running all three models..." : "Run Predicted-AQI Advisory"}
             </PrimaryButton>
             {hasFormErrors && (
               <p className="text-xs text-red-600 mt-2 font-medium">

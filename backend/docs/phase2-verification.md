@@ -1,6 +1,6 @@
 > Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
 > This preserves the historical source location without publishing a local username. These are
-> historical records; use the current [README](../README.md) for executable setup commands.
+> historical records; use the current [README](../../README.md) for executable setup commands.
 > Recorded results, archive identities and checksums have not been changed.
 
 # PHAS Phase 2 verification and review
@@ -54,7 +54,7 @@ not an additional repository change.
 ### Changed (12)
 
 - [backend/.env.example](../.env.example)
-- [backend/README.md](../README.md)
+- [README.md](../../README.md)
 - [backend/app/api/dependencies.py](../app/api/dependencies.py)
 - [backend/app/api/routers/health.py](../app/api/routers/health.py)
 - [backend/app/core/config.py](../app/core/config.py)

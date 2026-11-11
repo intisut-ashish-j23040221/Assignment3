@@ -1,18 +1,21 @@
-"""Historical data endpoints: no current observations or prediction behavior."""
+"""Historical records and observed/projected daily AQI endpoints."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from app.api.dependencies import get_historical_data
+from app.api.dependencies import get_historical_data, get_prediction_service
 from app.schemas.air_quality import (
     DailyRecordResponse,
     HistoryQuery,
     HistoryResponse,
     LocationsResponse,
+    TimelineQuery,
+    TimelineResponse,
 )
 from app.schemas.common import ErrorResponse
 from app.services.historical_data import HistoricalDataService
+from app.services.prediction import PredictionService
 
 router = APIRouter(
     prefix="/api/v1",
@@ -22,6 +25,7 @@ router = APIRouter(
     },
 )
 DataService = Annotated[HistoricalDataService, Depends(get_historical_data)]
+PredictionDataService = Annotated[PredictionService, Depends(get_prediction_service)]
 
 
 @router.get(
@@ -62,3 +66,29 @@ def history(
     service: DataService,
 ) -> HistoryResponse:
     return service.history(location_id, query)
+
+
+@router.get(
+    "/air-quality/{location_id}/records",
+    response_model=TimelineResponse,
+    summary="Get actual and model-projected daily AQI records",
+    description=(
+        "Returns actual processed records through each state's latest available date and, when "
+        "the A2 provider is ready, daily Random Forest AQI-history estimates after that date "
+        "through "
+        "today. Projections use all available 2021–2026 daily AQI targets and location/calendar "
+        "features. Pollutant values are "
+        "same-calendar-day historical context, not model inputs or observations."
+    ),
+    responses={
+        404: {"model": ErrorResponse, "description": "Unknown location ID"},
+        422: {"model": ErrorResponse, "description": "Dates outside supported range"},
+        503: {"model": ErrorResponse, "description": "Approved historical data unavailable"},
+    },
+)
+def records(
+    location_id: Annotated[str, Path(examples=["california"])],
+    query: Annotated[TimelineQuery, Query()],
+    service: PredictionDataService,
+) -> TimelineResponse:
+    return service.timeline(location_id, query.start_date, query.end_date)

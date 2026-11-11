@@ -4,6 +4,7 @@ import csv
 import json
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import date, timedelta
 from pathlib import Path
 from types import MappingProxyType
 
@@ -85,12 +86,12 @@ def test_mapping_uses_genuine_historical_features(
     assert result["location_id"] == location_id and result["date"] == day
     assert result["is_live"] is False
     assert result["data_kind"] == "processed_historical"
-    assert result["data_version"].startswith("sha256:d0a763")
+    assert result["data_version"].startswith("sha256:ce2791")
     assert result["estimated_aqi"] == 12.5  # Synthetic test output, not a production prediction.
     assert result["warnings"] and response.headers["cache-control"] == "no-store"
 
     _, environment, profile = provider.calls[-1]
-    with (BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2023.csv").open(
+    with (BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2026.csv").open(
         encoding="utf-8-sig", newline=""
     ) as stream:
         row = next(
@@ -110,7 +111,8 @@ def test_mapping_uses_genuine_historical_features(
         assert result["prediction_kind"] == "historical_same_day_estimate"
     else:
         assert profile is None  # Profiles stay downstream; the ML provider never receives them.
-        assert "profile" not in result and "reference_aqi" not in result
+        assert "profile" not in result
+        assert "reference_aqi" not in result
         assert "health_vulnerability" not in result and "exposure_group" not in result
         assert result["guidance_kind"] == "rule_based_airnow"
         assert result["prediction_kind"] == "historical_advisory_scenario"
@@ -267,7 +269,7 @@ def test_strict_body_dates(client: TestClient, value: object) -> None:
     [
         ({"location_id": "kuala-lumpur"}, 404, "location_not_found"),
         ({"date": "2020-12-31"}, 422, "date_out_of_coverage"),
-        ({"date": "2024-01-01"}, 422, "date_out_of_coverage"),
+        ({"date": (date.today() + timedelta(days=2)).isoformat()}, 422, "date_out_of_coverage"),
         ({"location_id": 1}, 422, "validation_error"),
         ({"location_id": ""}, 422, "validation_error"),
     ],
@@ -278,6 +280,84 @@ def test_selection_errors_before_missing_model(
     response = client.post(AQI, json={**BASE, **overrides})
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
+
+
+def test_today_and_tomorrow_use_seasonal_profiles(
+    bridge: TestClient, provider: RecordingProvider
+) -> None:
+    for day in (date.today(), date.today() + timedelta(days=1)):
+        response = bridge.post(AQI, json={**BASE, "date": day.isoformat()})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["data_kind"] == "seasonal_projection"
+        assert body["prediction_kind"] == "seasonal_climatology_estimate"
+        assert body["reference_aqi"] is None
+        assert body["baseline_sample_count"] == 5
+        assert set(body["pollutants"]) == {"pm25", "pm10", "no2", "o3", "so2"}
+        assert any(
+            "not a live observation or a validated forecast" in item for item in body["warnings"]
+        )
+        features = provider.calls[-1][1]
+        assert features.date == day
+        assert "DAILY_AQI" not in features.model_dump()
+
+
+def test_timeline_contains_observed_and_projected_rows(
+    bridge: TestClient, provider: RecordingProvider
+) -> None:
+    response = bridge.get(
+        "/api/v1/air-quality/california/records",
+        params={"start_date": "2026-05-30", "end_date": "2026-06-02"},
+    )
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert response.json()["projection_status"] == "ready"
+    assert [item["date"] for item in items] == [
+        "2026-05-30",
+        "2026-05-31",
+        "2026-06-01",
+        "2026-06-02",
+    ]
+    assert [item["data_kind"] for item in items] == [
+        "observed",
+        "observed",
+        "seasonal_projection",
+        "seasonal_projection",
+    ]
+    assert items[0]["reference_aqi"] is None
+    assert items[2]["aqi"] == 12.5
+    assert items[2]["baseline_sample_count"] == 5
+    assert len(provider.calls) == 2
+    assert all(call[1].date.year == 2026 for call in provider.calls)
+
+
+def test_leap_day_is_read_from_latest_actual_dataset(
+    bridge: TestClient, provider: RecordingProvider
+) -> None:
+    response = bridge.post(AQI, json={**BASE, "date": "2024-02-29"})
+    assert response.status_code == 200
+    assert response.json()["data_kind"] == "processed_historical"
+    assert response.json()["baseline_sample_count"] == 1
+    assert provider.calls[-1][1].date.isoformat() == "2024-02-29"
+
+
+@pytest.mark.parametrize("day", [date.today(), date.today() + timedelta(days=1)])
+def test_seasonal_advisory_runs_all_models_with_the_predicted_aqi(
+    bridge: TestClient, provider: RecordingProvider, day: date
+) -> None:
+    response = bridge.post(
+        ADVISORIES,
+        json={**BASE, "date": day.isoformat(), "profile": profile_payload()},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["date"] == day.isoformat()
+    assert result["data_kind"] == "seasonal_projection"
+    assert result["prediction_kind"] == "seasonal_projection_advisory"
+    assert "reference_aqi" not in result
+    assert set(result["pollutants"]) == {"pm25", "pm10", "no2", "o3", "so2"}
+    assert provider.calls[-1][1].date == day
+    assert provider.assessment_calls[-1][1] == result["estimated_aqi"]
 
 
 @pytest.mark.parametrize("path", [AQI, ADVISORIES])

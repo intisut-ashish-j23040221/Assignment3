@@ -200,7 +200,7 @@ def check_privacy_probe(status, headers, body, sentinel):
 
 
 def benchmark(python, startup_runs, requests, levels):
-    reference = json.loads((ROOT / "tests/fixtures/a2_aqi_reference.json").read_text())["cases"]
+    reference = json.loads((ROOT / "tests/fixtures/latest_aqi_reference.json").read_text())["cases"]
     report = {
         "measurement": "Actual local HTTP with real A2 inference",
         "python": str(python),
@@ -271,7 +271,7 @@ def benchmark(python, startup_runs, requests, levels):
                     )
                 # This profile comes from an explicitly synthetic numerical test fixture.
                 fixture = json.loads(
-                    (ROOT / "tests/fixtures/a2_health_cluster_reference.json").read_text()
+                    (ROOT / "tests/fixtures/latest_health_cluster_reference.json").read_text()
                 )["cases"][0]["profile"]
                 profile = {
                     key.lower(): int(value) if key == "AGE_YEARS" else bool(value)

@@ -21,8 +21,8 @@ from app.services.historical_data import (
     parse_record,
 )
 
-DATA_PATH = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2023.csv"
-CSV_SHA256 = "d0a763def0b9493b912bb8de4f70963c7aa429d8948a97843cca18193144ca24"
+DATA_PATH = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2026.csv"
+CSV_SHA256 = "ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca"
 
 
 @pytest.fixture(scope="module")
@@ -85,36 +85,35 @@ def test_approved_checksum_columns_and_quality(
 ) -> None:
     assert hashlib.sha256(DATA_PATH.read_bytes()).hexdigest() == CSV_SHA256
     assert list(genuine_rows[0]) == list(COLUMNS)
-    assert len(genuine_rows) == service.row_count == 4380
-    assert len({(row["STATE"], row["DATE"]) for row in genuine_rows}) == 4380
+    assert len(genuine_rows) == service.row_count == 7844
+    assert len({(row["STATE"], row["DATE"]) for row in genuine_rows}) == 7844
     quality = service.quality()
     assert quality.missing_cells == quality.duplicate_state_date_keys == 0
     assert quality.missing_dates_by_location == {
         "california": 0,
         "illinois": 0,
         "new-york": 0,
-        "texas": 0,
+        "texas": 2,
     }
-    assert (quality.aqi_min, quality.aqi_max) == (21, 187)
+    assert (quality.aqi_min, quality.aqi_max) == (20, 179)
     assert quality.category_counts == {
-        "Good": 1629,
-        "Moderate": 1968,
-        "Unhealthy for Sensitive Groups": 531,
-        "Unhealthy": 252,
+        "Good": 3026,
+        "Moderate": 3488,
+        "Unhealthy for Sensitive Groups": 887,
+        "Unhealthy": 443,
         "Very Unhealthy": 0,
         "Hazardous": 0,
     }
 
 
-def test_original_provenance() -> None:
+def test_current_provenance() -> None:
     manifest = load_manifest()
-    assert manifest.archive_path == (
-        r"%USERPROFILE%\Downloads\Assignment-2-BoonPin_DataProcessing (4).zip"
+    assert manifest.dataset_id == "phas-processed-daily-aqi-2021-2026"
+    assert manifest.source_file == "processed_latest_2021-2026.csv"
+    assert manifest.source_sha256 == (
+        "d908d616e524e476e51ced6c5ec9354d277c1cf1db12504a704c4cf1e1f6074f"
     )
-    assert manifest.archive_sha256 == (
-        "0373f8823a207b7abe5063cea17ddd007558f61be6a57b0bfc25ac24ab570ba9"
-    )
-    assert manifest.archive_member.endswith("/processed_data/processed_daily_aqi_2021_2023.csv")
+    assert manifest.expected_row_count == 7844
     assert manifest.csv_sha256 == CSV_SHA256
     assert manifest.limitations
 
@@ -123,12 +122,36 @@ def test_original_provenance() -> None:
     ("location_id", "aqi"),
     [("california", 90), ("illinois", 26), ("new-york", 38), ("texas", 56)],
 )
-def test_latest_genuine_boundaries(service: HistoricalDataService, location_id: str, aqi: int):
+def test_2023_genuine_boundaries(service: HistoricalDataService, location_id: str, aqi: int):
     result = service.latest(location_id)
-    assert result.date == date(2023, 12, 31)
+    record = next(
+        row for row in service.location_records(location_id) if row.date == date(2023, 12, 31)
+    )
+    assert record.aqi == aqi
+    assert result.is_live is False
+
+
+@pytest.mark.parametrize(
+    ("location_id", "last_date", "row_count", "aqi"),
+    [
+        ("california", date(2026, 5, 31), 1977, 80),
+        ("illinois", date(2026, 4, 30), 1946, 49),
+        ("new-york", date(2026, 5, 31), 1977, 44),
+        ("texas", date(2026, 4, 30), 1944, 53),
+    ],
+)
+def test_latest_genuine_boundaries(
+    service: HistoricalDataService,
+    location_id: str,
+    last_date: date,
+    row_count: int,
+    aqi: int,
+) -> None:
+    result = service.latest(location_id)
+    assert result.date == last_date
     assert result.aqi == aqi
     assert result.is_live is False
-    assert len(service.location_records(location_id)) == 1095
+    assert len(service.location_records(location_id)) == row_count
 
 
 def test_service_index_cannot_be_mutated(service: HistoricalDataService) -> None:
@@ -154,23 +177,32 @@ def test_full_coverage_independent_daily_calculations(
     name: str,
 ) -> None:
     rows = [row for row in genuine_rows if row["STATE"] == name]
+    records = service.location_records(location_id)
+    start_date, end_date = records[0].date, records[-1].date
     expected_mean = sum(Decimal(row["DAILY_AQI"]) for row in rows) / Decimal(len(rows))
     result = service.history(
         location_id,
         HistoryQuery(
-            start_date=date(2021, 1, 1),
-            end_date=date(2023, 12, 31),
+            start_date=start_date,
+            end_date=end_date,
             granularity=granularity,
         ),
     )
     assert result.summary.mean_aqi == pytest.approx(float(expected_mean))
-    assert result.summary.sample_count == 1095
-    assert sum(point.sample_count for point in result.items) == 1095
-    assert len(result.items) == {"daily": 1095, "monthly": 36, "yearly": 3}[granularity]
+    assert result.summary.sample_count == len(rows)
+    assert sum(point.sample_count for point in result.items) == len(rows)
+    assert (
+        len(result.items)
+        == {
+            "daily": len(rows),
+            "monthly": len({row["DATE"][:7] for row in rows}),
+            "yearly": len({row["DATE"][:4] for row in rows}),
+        }[granularity]
+    )
     assert result.summary.min_aqi == min(int(row["DAILY_AQI"]) for row in rows)
     assert result.summary.max_aqi == max(int(row["DAILY_AQI"]) for row in rows)
     assert result.summary.high_aqi_days == sum(int(row["HIGH_AQI_ALERT"]) for row in rows)
-    assert sum(result.category_counts.values()) == 1095
+    assert sum(result.category_counts.values()) == len(rows)
     if granularity == "daily":
         assert [point.mean_aqi for point in result.items] == [
             float(row["DAILY_AQI"]) for row in rows

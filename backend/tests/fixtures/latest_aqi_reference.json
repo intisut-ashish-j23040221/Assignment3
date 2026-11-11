@@ -1,0 +1,38 @@
+{
+  "origin": "Current AQI model predictions from the packaged 2021–2026 processed dataset. The 2026 records are partial; this is a reproducibility fixture, not an accuracy claim.",
+  "artifact_sha256": "eaee2e56effc3b312ce0ca75b55f35aca6c661975da29648fc247cedb736612e",
+  "csv_sha256": "ce2791851b01ea9e5528d3c936e0791109c5995b30c7c391a4a2d127a21edcca",
+  "absolute_tolerance": 1e-09,
+  "cases": [
+    {
+      "state": "California",
+      "date": "2021-01-01",
+      "reference_aqi": 62,
+      "prediction": 61.98191987741626
+    },
+    {
+      "state": "California",
+      "date": "2026-05-31",
+      "reference_aqi": 80,
+      "prediction": 80.00594319018629
+    },
+    {
+      "state": "Illinois",
+      "date": "2026-04-30",
+      "reference_aqi": 49,
+      "prediction": 48.90335167835705
+    },
+    {
+      "state": "New York",
+      "date": "2026-05-31",
+      "reference_aqi": 44,
+      "prediction": 43.798131801813135
+    },
+    {
+      "state": "Texas",
+      "date": "2026-04-30",
+      "reference_aqi": 53,
+      "prediction": 53.01752995827595
+    }
+  ]
+}

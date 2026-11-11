@@ -67,7 +67,7 @@ def verify():
                 if name == "metadata":
                     require(body["capabilities"]["personalized_advisories"], "Advisory disabled")
                     require(
-                        body["models"]["aqi_model_version"] == "a2-gb-9ba0bfbeb8bae2a",
+                        body["models"]["aqi_model_version"] == "a2-gb-eaee2e56effc3b3",
                         "Unexpected AQI model version",
                     )
                     require(
@@ -76,11 +76,11 @@ def verify():
                         "Unexpected health model version",
                     )
                     require(
-                        body["models"]["persona_model_version"] == "a2-agglomerative-114bb3981a27",
+                        body["models"]["persona_model_version"] == "a2-agglomerative-77dcd2138c63",
                         "Unexpected persona model version",
                     )
             spec, _ = check("openapi", "GET", "/openapi.json")
-            require(len(spec["paths"]) == 9, "Unexpected API paths")
+            require(len(spec["paths"]) == 10, "Unexpected API paths")
             for path in (AQI, ADVISORY, EXPOSURE):
                 require("413" in spec["paths"][path]["post"]["responses"], "413 undocumented")
             profile = spec["components"]["schemas"]["AdvisoryRequest"]["examples"][0]["profile"]
@@ -184,9 +184,10 @@ def verify():
             require(response.status == 200, "Browser preflight failed")
             report["checks"]["preflight"] = {"status": response.status}
 
-            references = json.loads((ROOT / "tests/fixtures/a2_aqi_reference.json").read_text())[
-                "cases"
-            ]
+            reference_document = json.loads(
+                (ROOT / "tests/fixtures/latest_aqi_reference.json").read_text()
+            )
+            references = reference_document["cases"]
 
             def concurrent(index):
                 case = references[index % len(references)]

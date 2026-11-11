@@ -4,7 +4,7 @@ import copy
 import csv
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from unittest.mock import Mock
@@ -36,8 +36,8 @@ pd = pytest.importorskip("pandas")
 joblib = pytest.importorskip("joblib")
 pytest.importorskip("sklearn")
 
-REFERENCE = json.loads((Path(__file__).parent / "fixtures/a2_aqi_reference.json").read_text())
-CSV = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2023.csv"
+REFERENCE = json.loads((Path(__file__).parent / "fixtures/latest_aqi_reference.json").read_text())
+CSV = BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2026.csv"
 AQI = "/api/v1/predictions/aqi"
 
 
@@ -78,7 +78,7 @@ def test_every_historical_feature_row_matches_original_notebook(rows, real_provi
     columns = [column for column in encoded if column not in excluded]
     assert tuple(columns) == FEATURES == tuple(real_provider._model.feature_names_in_)
     actual = pd.DataFrame([build_features(environment(row)) for row in rows])
-    assert len(actual) == 4380 and tuple(actual.columns) == FEATURES
+    assert len(actual) == 7844 and tuple(actual.columns) == FEATURES
     np.testing.assert_allclose(actual, encoded[columns], rtol=1e-12, atol=1e-12)
     expected = real_provider._model.predict(encoded[columns])
     predicted = real_provider._model.predict(actual)
@@ -117,6 +117,48 @@ def test_real_numerical_reference_and_http_contract(case):
         assert any("simulated" in text for text in metadata["limitations"])
 
 
+def test_real_today_tomorrow_and_projected_timeline():
+    tomorrow = date.today() + timedelta(days=1)
+    with TestClient(create_app(Settings(_env_file=None, model_provider="a2_aqi"))) as client:
+        history_model = client.app.state.historical_aqi_regression
+        assert history_model is not None
+        assert history_model.training_sample_count == 7844
+        for day in (date.today(), tomorrow):
+            response = client.post(AQI, json={"location_id": "california", "date": day.isoformat()})
+            assert response.status_code == 200, response.text
+            body = response.json()
+            assert body["data_kind"] == "seasonal_projection"
+            assert body["prediction_kind"] == "aqi_history_regression"
+            assert body["reference_aqi"] is None
+            assert body["baseline_sample_count"] == 5
+            assert body["model_version"] == "aqi-history-rf-2021-2026-v3"
+            assert body["estimated_aqi"] == pytest.approx(
+                history_model.predict("california", day).estimated_aqi
+            )
+            assert 0 <= body["estimated_aqi"] <= 500
+            assert set(body["pollutants"]) == {"pm25", "pm10", "no2", "o3", "so2"}
+            assert any(
+                "does not use current pollutant or weather measurements" in text
+                for text in body["warnings"]
+            )
+
+        timeline = client.get(
+            "/api/v1/air-quality/california/records",
+            params={"start_date": "2026-05-31", "end_date": "2026-06-02"},
+        )
+        assert timeline.status_code == 200, timeline.text
+        items = timeline.json()["items"]
+        assert [item["date"] for item in items] == [
+            "2026-05-31",
+            "2026-06-01",
+            "2026-06-02",
+        ]
+        assert items[0]["data_kind"] == "observed"
+        assert items[1]["data_kind"] == "seasonal_projection"
+        assert items[1]["baseline_sample_count"] == 5
+        assert items[1]["model_version"] == "aqi-history-rf-2021-2026-v3"
+
+
 def test_real_advisory_returns_model_assessment_without_echoing_profile(caplog):
     provider = A2AQIProvider()
     with TestClient(create_app(Settings(_env_file=None), model_provider=provider)) as client:
@@ -125,7 +167,7 @@ def test_real_advisory_returns_model_assessment_without_echoing_profile(caplog):
             json={"location_id": "california", "date": "2021-01-01", "profile": profile_payload()},
         )
         assert response.status_code == 200
-        assert response.json()["estimated_aqi"] == pytest.approx(61.94636884631777, abs=1e-9)
+        assert response.json()["estimated_aqi"] == pytest.approx(61.98191987741626, abs=1e-9)
         assert response.json()["guidance_kind"] == "rule_based_airnow"
         assert response.json()["model_assessment"]["health_vulnerability"]["target"] == (
             "VULNERABLE_HEALTH"
@@ -159,14 +201,58 @@ def test_real_model1_and_model3_assessment(real_provider):
     assert assessment.health_vulnerability.interpretation == (
         "self_reported_fair_or_poor_general_health"
     )
-    assert assessment.exposure_persona.cluster_id == 2
-    assert assessment.exposure_persona.severity_rank == 2
-    assert assessment.exposure_persona.zone == "Yellow Zone"
+    assert assessment.exposure_persona.cluster_id == 1
+    assert assessment.exposure_persona.severity_rank == 1
+    assert assessment.exposure_persona.zone == "Green Zone"
     assert assessment.exposure_persona.interaction_index == pytest.approx(
         assessment.health_vulnerability.probability * 75.0
     )
     assert tuple(real_provider._persona_model["features"]) == PERSONA_FEATURES
     assert real_provider._persona_model["estimator"].linkage == "average"
+
+
+def test_latest_dataset_health_cluster_reference_cases(real_provider):
+    cases = json.loads(
+        (Path(__file__).parent / "fixtures/latest_health_cluster_reference.json").read_text()
+    )["cases"]
+    data = pd.read_csv(CSV)
+    data["DATE"] = pd.to_datetime(data["DATE"])
+    for case in cases:
+        profile = pd.DataFrame(
+            [case["profile"]], columns=real_provider._vulnerability_model.feature_names_in_
+        )
+        probability = float(
+            real_provider._vulnerability_model.predict_proba(profile)[
+                0, list(real_provider._vulnerability_model.classes_).index(1)
+            ]
+        )
+        assert probability == pytest.approx(case["probability"], abs=1e-12)
+        mask = (data["STATE"] == case["historical_state"]) & (
+            data["DATE"] == pd.Timestamp(case["historical_date"])
+        )
+        row = data.loc[mask]
+        assert len(row) == 1
+        environment_row = row.iloc[0].to_dict()
+        environment_row["DATE"] = case["historical_date"]
+        prediction = real_provider.predict_aqi(environment(environment_row))
+        assert prediction.estimated_aqi == pytest.approx(case["aqi"], abs=1e-9)
+        assessment = real_provider.assess_exposure(
+            HealthProfile.model_validate(
+                {
+                    "age_years": case["profile"]["AGE_YEARS"],
+                    "is_female": bool(case["profile"]["IS_FEMALE"]),
+                    "is_obese": bool(case["profile"]["IS_OBESE"]),
+                    "has_asthma": bool(case["profile"]["HAS_ASTHMA"]),
+                    "has_copd": bool(case["profile"]["HAS_COPD"]),
+                    "has_heart_disease": bool(case["profile"]["HAS_HEART_DISEASE"]),
+                    "has_hypertension": bool(case["profile"]["HAS_HYPERTENSION"]),
+                    "has_diabetes": bool(case["profile"]["HAS_DIABETES"]),
+                    "is_current_smoker": bool(case["profile"]["IS_CURRENT_SMOKER"]),
+                }
+            ),
+            prediction.estimated_aqi,
+        )
+        assert assessment.exposure_persona.cluster_id == case["cluster_id"]
 
 
 def test_load_once_close_and_reload(rows, monkeypatch):
@@ -249,7 +335,11 @@ def test_provider_rejects_inconsistent_environment(rows, change):
         else (
             {"date": date(2020, 12, 31)}
             if change == "before"
-            else ({"date": date(2024, 1, 1)} if change == "after" else {"PM25_CONC_UGM3": 999.0})
+            else (
+                {"date": date.today() + timedelta(days=2)}
+                if change == "after"
+                else {"PM25_CONC_UGM3": 999.0}
+            )
         )
     )
     # Synthetic invalid objects are test fixtures, never production data.
@@ -340,10 +430,10 @@ def test_real_uvicorn_http_with_configured_a2_provider(monkeypatch):
             assert client.get("/health/live").status_code == 200
             assert client.get("/health/ready").status_code == 200
             assert client.get("/docs").status_code == 200
-            assert len(client.get("/openapi.json").json()["paths"]) == 9
+            assert len(client.get("/openapi.json").json()["paths"]) == 10
             response = client.post(AQI, json={"location_id": "california", "date": "2021-01-01"})
             assert response.status_code == 200
-            assert response.json()["estimated_aqi"] == pytest.approx(61.94636884631777, abs=1e-9)
+            assert response.json()["estimated_aqi"] == pytest.approx(61.98191987741626, abs=1e-9)
             response = client.post(
                 "/api/v1/advisories",
                 json={

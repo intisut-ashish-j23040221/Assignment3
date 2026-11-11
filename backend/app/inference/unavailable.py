@@ -14,6 +14,9 @@ class UnavailableModelProvider:
     def predict_aqi(self, environment: EnvironmentInput) -> AQIEstimate:
         raise ModelUnavailableError()
 
+    def predict_aqi_batch(self, environments: list[EnvironmentInput]) -> list[AQIEstimate]:
+        raise ModelUnavailableError()
+
     def assess_exposure(self, profile: HealthProfile, estimated_aqi: float) -> ModelAssessment:
         raise ModelUnavailableError()
 

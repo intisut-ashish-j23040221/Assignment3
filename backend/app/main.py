@@ -20,6 +20,10 @@ from app.inference.contracts import ModelProvider
 from app.inference.lifecycle import close_provider, initialize_provider
 from app.inference.unavailable import UnavailableModelProvider
 from app.schemas.common import ErrorResponse
+from app.services.historical_aqi_regression import (
+    AQIObservation,
+    HistoricalAQIRegression,
+)
 from app.services.historical_data import DatasetLoadError, HistoricalDataService, load_manifest
 from app.services.readiness import ReadinessState
 
@@ -31,6 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.historical_data = None
     app.state.dataset_manifest = None
     app.state.data_failure = None
+    app.state.historical_aqi_regression = None
     try:
         manifest = load_manifest()
         app.state.dataset_manifest = manifest
@@ -42,6 +47,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.data_failure = exc
         logger.error("Historical data unavailable: %s", exc.code)
     app.state.model_binding = initialize_provider(app.state.model_provider)
+    if (
+        app.state.settings.model_provider == "a2_aqi"
+        and app.state.historical_data is not None
+        and app.state.model_binding.status == "ready"
+    ):
+        observations: list[AQIObservation] = [
+            (location_id, record.date, record.aqi)
+            for location_id, records in app.state.historical_data.records.items()
+            for record in records
+        ]
+        app.state.historical_aqi_regression = HistoricalAQIRegression.fit(observations)
     app.state.readiness = ReadinessState(
         data="ready" if app.state.historical_data is not None else "unavailable",
         models=app.state.model_binding.status,
@@ -51,6 +67,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         close_provider(app.state.model_binding)
         app.state.historical_data = None
+        app.state.historical_aqi_regression = None
         app.state.readiness = ReadinessState(data="unavailable", models="unavailable")
 
 

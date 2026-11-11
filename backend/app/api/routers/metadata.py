@@ -45,9 +45,8 @@ def metadata(request: Request) -> MetadataResponse:
             expected_row_count=manifest.expected_row_count,
             verified_row_count=service.row_count if service is not None else None,
             source=DatasetSource(
-                archive_name=manifest.archive_name,
-                archive_sha256=manifest.archive_sha256,
-                archive_member=manifest.archive_member,
+                source_file=manifest.source_file,
+                source_sha256=manifest.source_sha256,
                 csv_sha256=manifest.csv_sha256,
                 processing_notebook=manifest.processing_notebook,
             ),

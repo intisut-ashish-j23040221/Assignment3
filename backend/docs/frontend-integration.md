@@ -2,48 +2,62 @@
 
 ## Current integration
 
-The React frontend in `fronend/src/` connects to FastAPI through `src/api/client.js` and renders
-the five navigation pages. Current AQI and Historical use the processed historical API. The
-Tomorrow's Forecast page retains the original illustrative AQI value and hourly chart, explicitly
-marked as illustrative because no future-forecast endpoint exists.
+The React frontend in `frontend/src/` connects to FastAPI through `src/api/client.js` and renders
+the five navigation pages. Current Air Quality requests today's regression estimate and recent
+daily records. Historical shows actual records from 2021 through each state's latest available
+2026 date and AQI-history regression projections after coverage. Tomorrow's Forecast requests an AQI estimate and historical
+pollutant context for the selected state.
 
-Health Profile preserves the original age, sex, BMI, conditions, benchmark-state, and estimated
-daily AQI exposure inputs. BMI maps to the API's required obesity boolean. Submission calls
-`POST /api/v1/advisories/exposure`; the location is context only, while the entered AQI drives
-documented rule-based guidance. The frontend opts into Model 1/3 assessment for this user-entered
-scenario; Model 2 is not run. This opt-in requires the configured model provider. Inputs and
-profiles are not persisted. The backend route remains rule-based and provider-independent when the
-opt-in flag is omitted. Historical advisories run all three models through the separate
-`POST /api/v1/advisories` contract.
+Post-coverage AQI projections use a Random Forest regressor trained on available daily AQI values
+from 2021–2026 and location and calendar features. Same-calendar-day pollutant averages are returned as historical context,
+not model inputs. These estimates are not live readings or validated weather-aware forecasts. A
+model provider must be enabled for projections; API failures are shown
+instead of substituting hardcoded values. Historical rows remain visible if the model provider is
+disabled, with an explicit projection-unavailable warning.
+
+Health Profile preserves the age, sex, BMI, and health-condition inputs, and lets the user choose a
+benchmark state and today or tomorrow. It previews the AQI from `/api/v1/predictions/aqi`; submission
+calls `POST /api/v1/advisories`, which reruns Model 2 and passes that estimate to Models 1 and 3,
+then supplies it to documented rule-based guidance. BMI maps to the API's required obesity
+boolean. Inputs and profiles are not persisted. The separate
+`POST /api/v1/advisories/exposure` route remains available for clients that explicitly submit an
+AQI scenario.
 
 ## Connect and smoke-test
 
-1. Follow [README setup](../README.md) and enable `a2_aqi`.
+1. Follow [README setup](../../README.md) and enable `a2_aqi`.
 2. Set the frontend API base URL to `http://127.0.0.1:8000` (or the port chosen by Ashish).
 3. Fetch locations and metadata. Use returned IDs, coverage and capability flags in the UI.
 4. POST `{"location_id":"california","date":"2021-01-01"}` to `/api/v1/predictions/aqi`
-   with `Content-Type: application/json`. Expect 200 and `estimated_aqi` about 61.94636884631777,
-   `reference_aqi` 62, `prediction_kind` historical_same_day_estimate and `is_live` false.
-5. POST a complete strict profile and user-entered AQI value to `/api/v1/advisories/exposure`.
-   Expect 200 with `prediction_kind=user_supplied_aqi_scenario`, `aqi_category`,
-   `sensitivity_guidance`, recommendations and source links. The frontend opts into Model 1/3
-   assessment and therefore requires a ready provider; without the opt-in flag, this route does not
-   require a model. Show that the AQI value is user-entered, not measured or forecast.
-6. With the verified provider ready, the historical `/api/v1/advisories` route still returns
-   model-backed historical guidance. A missing model returns 503 on that route.
+   with `Content-Type: application/json`. Expect 200 and `estimated_aqi` about 61.98191987741626,
+   `reference_aqi` 62, pollutant input values, `prediction_kind` historical_same_day_estimate
+   and `is_live` false.
+5. POST today's or tomorrow's ISO date to the same endpoint. Expect `prediction_kind` to be
+   `aqi_history_regression` with `reference_aqi=null`, historical pollutant context and
+   `baseline_sample_count`; the response warns that it is not a live reading or validated forecast.
+6. GET `/api/v1/air-quality/california/records?start_date=2021-01-01&end_date=<today>`.
+   Expect observed rows through the requested date when within California's coverage, then
+   model-projected rows with source labels after coverage.
+7. POST a complete strict profile and today's or tomorrow's date to `/api/v1/advisories`.
+   Expect 200 with the model-predicted AQI, projection labels, the Model 1/3 assessment,
+   recommendations and source links. The same AQI estimate is passed to Models 1 and 3 and the
+   rule-based guidance layer. A missing model returns 503.
+8. The separate `/api/v1/advisories/exposure` route remains available for clients needing guidance
+   from a user-entered AQI scenario.
 
 Full request/response examples: [GET contracts](api-contract.md) and [POST contracts](prediction-api.md).
-All six GET routes and three POST routes are documented. Exact contracts and acceptance cases are
+All seven GET routes and three POST routes are documented. Exact contracts and acceptance cases are
 below.
 
 ## Frontend behavior and limitations
 
 | Page/input | Actual behavior and limitation |
 | --- | --- |
-| Current Air Quality / Historical | Display returned historical observations and dates; they are not current/live readings. |
-| Tomorrow's Forecast | AQI 118 and hourly chart are illustrative, not state-specific or model-generated forecasts. |
-| Health Profile | BMI maps to the API's obesity flag; benchmark location is contextual; user-entered AQI is validated 0–500. No health profile is saved. |
-| My Advisory | Current profile workflow presents rule-based advice for the submitted AQI scenario; it does not produce probabilities, exposure clusters, or medical advice. |
+| Current Air Quality | Displays today's AQI-history regression estimate, historical pollutant context and recent actual/projected rows; it is not a live reading. |
+| Historical | Displays actual records through each state's latest 2026 coverage date and labeled AQI-history regression projections after coverage. |
+| Tomorrow's Forecast | Requests an AQI-history regression estimate and historical pollutant context; it is not a validated forecast. |
+| Health Profile | BMI maps to the API's obesity flag; the selected benchmark state/date produce a model-predicted AQI used in the advisory. No health profile is saved. |
+| My Advisory | Shows AQI-regression output, Model 1 classification, Model 3 cluster assignment and separate rule-based guidance; outputs are not clinical predictions. |
 
 ## Request and display rules
 
@@ -54,9 +68,9 @@ below.
    the body. Keep each JSON body within 65,536 bytes; 413 `request_too_large` means the request
    must be made smaller, not retried unchanged. Do not put health information in URLs, query
    strings or client error reports.
-4. Render reference_aqi as the historical comparison and estimated_aqi as the model estimate.
-   data_kind=processed_historical and is_live=false remain meaningful labels. Do not label either
-   quantity a verified tomorrow forecast or a live sensor measurement.
+4. Render `reference_aqi` only as the historical comparison and `estimated_aqi` as the regressor
+   result. Show `data_kind`, baseline sample count and warnings; do not label a projection a live
+   reading or validated forecast.
 5. Parse response JSON as `payload`, then read `payload.error.code`, `message`, `details` and
    `request_id` inside that error object. Show known-field validation errors beside
    their inputs; unknown-field errors now point to the containing body or body.profile object and
@@ -78,20 +92,22 @@ requests additionally require an ISO date and a ready model.
 
 | Case | Request | Expected result |
 | --- | --- | --- |
-| Discover | GET /api/v1/locations | Four US state IDs, each 1095 records and verified coverage |
+| Discover | GET /api/v1/locations | Four US state IDs with verified coverage: 1,977 California, 1,946 Illinois, 1,977 New York, 1,944 Texas records |
 | Capabilities | GET /api/v1/metadata | user_supplied_aqi_guidance=true always; model-backed capabilities depend on provider readiness |
-| Latest | GET /api/v1/air-quality/california/latest | 2023-12-31, aqi=90, historical labels, actual pollutant units |
-| Daily chart | GET /api/v1/air-quality/california/history?start_date=2021-01-01&end_date=2023-12-31&granularity=daily | 1095 points; do not plot period labels as hourly observations |
-| Monthly chart | Same query with granularity=monthly | 36 points; calendar buckets and daily-weighted summary |
-| Yearly chart | Same query with granularity=yearly | Three points, one per covered year |
+| Latest | GET /api/v1/air-quality/california/latest | 2026-05-31, aqi=80, historical labels, actual pollutant units |
+| Daily chart | GET /api/v1/air-quality/california/history?start_date=2021-01-01&end_date=2026-05-31&granularity=daily | 1,977 points; do not plot period labels as hourly observations |
+| Full timeline | GET /api/v1/air-quality/california/records?start_date=2021-01-01&end_date=<today> | Observed values through 2026-05-31, then labeled AQI-history regression projections through today |
+| Tomorrow | POST /api/v1/predictions/aqi with tomorrow's date | AQI-history regression estimate and historical pollutant context |
+| Monthly chart | Same query with granularity=monthly | 65 points through May 2026; calendar buckets and daily-weighted summary |
+| Yearly chart | Same query with granularity=yearly | Six points, one per covered year |
 | Partial buckets | start_date=2021-12-30, end_date=2022-01-01, granularity=monthly | Means 45.5 and 55, counts 2 and 1, overall mean 48.666666666666664 |
-| Genuine prediction | POST AQI body below | 200, estimate approximately 61.94636884631777, reference 62, is_live=false |
+| Genuine prediction | POST AQI body below | 200, estimate approximately 61.98191987741626, reference 62, is_live=false |
 | Malaysian location | POST with location_id=kuala-lumpur | 404 location_not_found; no substitute location |
-| Uncovered date | POST with date=2024-01-01 | 422 date_out_of_coverage |
+| Too-far future date | POST with a date after tomorrow | 422 date_out_of_coverage |
 | Missing/invalid field | Missing date; string age or numeric boolean | 422 validation_error with safe details |
 | Unexpected private key | Extra field anywhere in a submitted profile | 422; field name/value not returned or logged |
 | Exposure advisory | Valid profile and user-supplied AQI from 0 to 500 | 200; frontend opts into Models 1/3, Model 2 is not run; omit opt-in to use rules without a model |
-| Historical advisory | Valid complete profile/date and ready model bundle | 200, real historical AQI estimate, Model 1/3 assessment, versioned rule-based guidance and source links |
+| Profile advisory | Valid complete profile and historical/today/tomorrow date with ready model bundle | 200, AQI estimate, Model 1/3 assessment using that estimate, versioned rule-based guidance and source links |
 | Broken model | Any configured model artifact unavailable at startup | Model-backed POSTs 503 model_unavailable; historical GET APIs still work |
 | Broken dataset | Dataset unavailable at startup | Dependent APIs 503 data_unavailable; liveness still 200 |
 | Allowed browser origin | GET/POST from configured Vite origin | Access-Control-Allow-Origin matches and X-Request-ID is readable |

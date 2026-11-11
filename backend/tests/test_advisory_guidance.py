@@ -19,7 +19,7 @@ from tests.provider_fakes import profile_payload
 
 BASE = {"location_id": "california", "date": "2021-01-01"}
 ADVISORIES = "/api/v1/advisories"
-REFERENCE = json.loads((Path(__file__).parent / "fixtures/a2_aqi_reference.json").read_text())[
+REFERENCE = json.loads((Path(__file__).parent / "fixtures/latest_aqi_reference.json").read_text())[
     "cases"
 ]
 

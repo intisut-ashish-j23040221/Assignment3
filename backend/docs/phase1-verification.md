@@ -1,6 +1,6 @@
 > Portability note: personal directory prefixes have been replaced with `%USERPROFILE%`.
 > This preserves the historical source location without publishing a local username. These are
-> historical records; use the current [README](../README.md) for executable setup commands.
+> historical records; use the current [README](../../README.md) for executable setup commands.
 > Recorded results, archive identities and checksums have not been changed.
 
 # Phase 1 verification - 25 October 2026

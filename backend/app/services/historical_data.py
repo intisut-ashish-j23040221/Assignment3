@@ -1,6 +1,6 @@
 """Validate one approved CSV snapshot, index immutable records, and aggregate actual days.
 
-The standard library is sufficient for 4,380 rows. No training, imputation, AQI reconstruction
+The standard library is sufficient for 7,844 rows. No training, imputation, AQI reconstruction
 or unit conversion happens here: production values come directly from the approved A2 export.
 """
 
@@ -82,10 +82,8 @@ class DatasetManifest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     dataset_id: str
     csv_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    archive_path: str
-    archive_name: str
-    archive_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    archive_member: str
+    source_file: str
+    source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     processing_notebook: str
     expected_row_count: int = Field(gt=0)
     locations: list[ManifestLocation] = Field(min_length=1)
@@ -162,6 +160,12 @@ class HistoricalRecord:
     category: Category
     high_aqi_alert: bool
     pollutants: tuple[tuple[str, float, float, str], ...]
+
+
+@dataclass(frozen=True)
+class SeasonalProfile:
+    pollutants: tuple[tuple[str, float, float, str], ...]
+    sample_count: int
 
 
 def parse_record(row: dict[str, str]) -> HistoricalRecord:
@@ -276,6 +280,34 @@ class HistoricalDataService:
         raise AppError(
             404, "historical_record_not_found", "No historical record exists for this date."
         )
+
+    def seasonal_profile(self, location_id: str, day: date) -> SeasonalProfile:
+        """Average the same calendar day across available baseline years, without AQI targets."""
+        matches = [
+            record
+            for record in self.location_records(location_id)
+            if record.date.month == day.month and record.date.day == day.day
+        ]
+        if not matches and day.month == 2 and day.day == 29:
+            matches = [
+                record
+                for record in self.location_records(location_id)
+                if (record.date.month, record.date.day) in {(2, 28), (3, 1)}
+            ]
+        if not matches:
+            raise AppError(
+                404, "seasonal_profile_not_found", "No seasonal pollutant baseline is available."
+            )
+        pollutants = tuple(
+            (
+                key,
+                math.fsum(record.pollutants[index][1] for record in matches) / len(matches),
+                math.fsum(record.pollutants[index][2] for record in matches) / len(matches),
+                unit,
+            )
+            for index, (key, _, _, unit) in enumerate(matches[0].pollutants)
+        )
+        return SeasonalProfile(pollutants=pollutants, sample_count=len(matches))
 
     def locations(self) -> list[Location]:
         return [

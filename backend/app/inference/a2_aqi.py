@@ -7,7 +7,7 @@ nearest-cluster-centroid extension because sklearn's estimator has no predict me
 import hashlib
 import io
 import warnings
-from datetime import date
+from datetime import date, timedelta
 from importlib.metadata import version
 from pathlib import Path
 
@@ -21,15 +21,15 @@ from app.schemas.prediction import (
     ModelAssessment,
 )
 
-ARTIFACT_SHA256 = "9ba0bfbeb8bae2af58d3a9cd6e3c4325b48761d8282918b853e851b6be39d2cc"
-MODEL_VERSION = "a2-gb-9ba0bfbeb8bae2a"
-BUNDLE_VERSION = "a2-selected-three-models-v1"
+ARTIFACT_SHA256 = "eaee2e56effc3b312ce0ca75b55f35aca6c661975da29648fc247cedb736612e"
+MODEL_VERSION = "a2-gb-eaee2e56effc3b3"
+BUNDLE_VERSION = "a2-latest-2021-2026-three-models-v2"
 ARTIFACT_PATH = BACKEND_DIR / "assets/models/daily_aqi_regressor.joblib"
 VULNERABILITY_ARTIFACT_SHA256 = "9a84107e8c739dbd0a2a6db2917849129f785adaaad1f3dc558fc9e22df843bb"
 VULNERABILITY_MODEL_VERSION = "a2-gbc-isotonic-9a84107e8c73"
 VULNERABILITY_ARTIFACT_PATH = BACKEND_DIR / "assets/models/model1_vulnerability_gbc.joblib"
-PERSONA_ARTIFACT_SHA256 = "114bb3981a271175303cf41cd1f8f13d7de8ab88294a1a71cbe539f356ac0dfe"
-PERSONA_MODEL_VERSION = "a2-agglomerative-114bb3981a27"
+PERSONA_ARTIFACT_SHA256 = "77dcd2138c63ecdad9e4012f2fe3de86169373be0995ec85d2d44213925835b7"
+PERSONA_MODEL_VERSION = "a2-agglomerative-77dcd2138c63"
 PERSONA_ARTIFACT_PATH = BACKEND_DIR / "assets/models/multimodal_agglomerative.joblib"
 RUNTIME_VERSIONS = {
     "scikit-learn": "1.9.1",
@@ -66,12 +66,14 @@ STATES = {
     "texas": "Texas",
 }
 LIMITATIONS = (
-    "AQI reconstructs a project-derived historical index from same-day processed pollutants; "
-    "it is not a validated future forecast.",
+    "The AQI index is project-derived from processed pollutant measurements and is not an official "
+    "EPA AQI value.",
     "Model 1 predicts VULNERABLE_HEALTH, a self-reported fair/poor general-health target; it does "
-    "not predict pollution-caused harm or diagnose a condition.",
-    "Model 3 was fitted on simulated vulnerability/AQI combinations. New samples are assigned "
-    "to the nearest fitted cluster centroid; personas are descriptive, not clinically validated.",
+    "not predict pollution-caused harm or diagnose a condition. It uses separate health-survey "
+    "training data and is not retrained from the AQI dataset.",
+    "Model 3 was refitted using the 2021–2026 AQI model outputs and simulated vulnerability "
+    "probabilities. New samples are assigned to the nearest fitted cluster centroid; personas are "
+    "descriptive, not clinically validated.",
 )
 HEALTH_FEATURES = (
     "AGE_YEARS",
@@ -102,10 +104,12 @@ class ModelCompatibilityError(ModelUnavailableError):
 
 def build_features(environment: EnvironmentInput) -> dict[str, float | int]:
     """Use native units and selected historical state/date, preserving training column order."""
-    if STATES[environment.location_id] != environment.state or not date(
-        2021, 1, 1
-    ) <= environment.date <= date(2023, 12, 31):
-        raise ValueError("Environment is outside the verified historical domain.")
+    if (
+        STATES[environment.location_id] != environment.state
+        or environment.date < date(2021, 1, 1)
+        or environment.date > date.today() + timedelta(days=1)
+    ):
+        raise ValueError("Environment is outside the supported location/date domain.")
     features = {name: getattr(environment, name) for name in POLLUTANT_FEATURES}
     for mean, peak in zip(POLLUTANT_FEATURES[:5], POLLUTANT_FEATURES[5:], strict=True):
         if features[mean] > features[peak]:
@@ -268,16 +272,24 @@ class A2AQIProvider:
         )
 
     def predict_aqi(self, environment: EnvironmentInput) -> AQIEstimate:
+        return self.predict_aqi_batch([environment])[0]
+
+    def predict_aqi_batch(self, environments: list[EnvironmentInput]) -> list[AQIEstimate]:
         if self._model is None:
             raise ModelUnavailableError("A2 AQI model is not loaded.")
+        if not environments:
+            return []
         import pandas as pd
 
-        frame = pd.DataFrame([build_features(environment)], columns=list(FEATURES))
+        frame = pd.DataFrame(
+            [build_features(environment) for environment in environments], columns=list(FEATURES)
+        )
         values = self._model.predict(frame)
-        if values.shape != (1,):
+        if values.shape != (len(environments),):
             raise ValueError("AQI model returned an unexpected output shape.")
-        # No clipping or rounding: the strict result contract rejects nonfinite/out-of-range output.
-        return AQIEstimate(estimated_aqi=float(values[0]), model_version=MODEL_VERSION)
+        return [
+            AQIEstimate(estimated_aqi=float(value), model_version=MODEL_VERSION) for value in values
+        ]
 
     def assess_exposure(self, profile: HealthProfile, estimated_aqi: float) -> ModelAssessment:
         if self._vulnerability_model is None or self._persona_model is None:

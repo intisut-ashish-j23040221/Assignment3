@@ -7,16 +7,23 @@ import { Card, Field, PageGuideButton, PageHeading, SectionLabel } from "../comp
 import { fetchHistoricalAQI } from "../api/client";
 import {
   EPA_AQI_CATEGORIES,
+  getLocalDateString,
   getAQICategory,
 } from "../utils/aqi";
 
 const TABLE_PAGE_SIZE = 50;
+const HISTORY_START_DATE = "2021-01-01";
+const CURRENT_DATE = getLocalDateString();
+const YEAR_PRESETS = Array.from(
+  { length: Number(CURRENT_DATE.slice(0, 4)) - 2021 + 1 },
+  (_, index) => 2021 + index,
+);
 
 export default function Historical({ onOpenPageGuide }) {
   const [view, setView] = useState("monthly");
   const [location, setLocation] = useState("California");
-  const [from, setFrom] = useState("2021-01-01");
-  const [to, setTo] = useState("2023-12-31");
+  const [from, setFrom] = useState(HISTORY_START_DATE);
+  const [to, setTo] = useState(CURRENT_DATE);
 
   const [dView, setDView] = useState(view);
   const [dLocation, setDLocation] = useState(location);
@@ -24,6 +31,7 @@ export default function Historical({ onOpenPageGuide }) {
   const [dTo, setDTo] = useState(to);
 
   const [historicalData, setHistoricalData] = useState([]);
+  const [timelineWarnings, setTimelineWarnings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState("");
   const [selectedHeatmapDate, setSelectedHeatmapDate] = useState(null);
@@ -33,10 +41,10 @@ export default function Historical({ onOpenPageGuide }) {
   const invalidDateRange =
     !from ||
     !to ||
-    from < "2021-01-01" ||
-    from > "2023-12-31" ||
-    to < "2021-01-01" ||
-    to > "2023-12-31" ||
+    from < HISTORY_START_DATE ||
+    from > CURRENT_DATE ||
+    to < HISTORY_START_DATE ||
+    to > CURRENT_DATE ||
     from > to;
   const updating = loading || location !== dLocation || from !== dFrom || to !== dTo || view !== dView;
   const dailyRecords = historicalData.filter((record) =>
@@ -83,15 +91,16 @@ export default function Historical({ onOpenPageGuide }) {
     if (
       !dFrom ||
       !dTo ||
-      dFrom < "2021-01-01" ||
-      dFrom > "2023-12-31" ||
-      dTo < "2021-01-01" ||
-      dTo > "2023-12-31" ||
+      dFrom < HISTORY_START_DATE ||
+      dFrom > CURRENT_DATE ||
+      dTo < HISTORY_START_DATE ||
+      dTo > CURRENT_DATE ||
       dFrom > dTo
     ) {
       setLoading(false);
-      setDataError("Select dates from January 1, 2021 through December 31, 2023, with From on or before To.");
+      setDataError("Select dates from January 1, 2021 through today, with From on or before To.");
       setHistoricalData([]);
+      setTimelineWarnings([]);
       return () => {
         active = false;
       };
@@ -100,7 +109,8 @@ export default function Historical({ onOpenPageGuide }) {
     fetchHistoricalAQI(dLocation, dFrom, dTo)
       .then((hRes) => {
         if (active) {
-          setHistoricalData(hRes);
+          setHistoricalData(hRes.items);
+          setTimelineWarnings(hRes.warnings);
           setLoading(false);
         }
       })
@@ -108,6 +118,7 @@ export default function Historical({ onOpenPageGuide }) {
         if (active) {
           setDataError(err.message || "Unable to load EPA dataset records.");
           setHistoricalData([]);
+          setTimelineWarnings([]);
           setLoading(false);
         }
       });
@@ -152,6 +163,10 @@ export default function Historical({ onOpenPageGuide }) {
       .filter((record) => Number(record.daily_aqi) > 100)
       .map((record) => record.date),
   ).size;
+  const observedCount = dailyRecords.filter((record) => record.data_kind === "observed").length;
+  const projectedCount = dailyRecords.filter(
+    (record) => record.data_kind === "seasonal_projection",
+  ).length;
   const tableRecords = selectedHeatmapDate
     ? dailyRecords.filter((record) => record.date === selectedHeatmapDate)
     : dailyRecords;
@@ -201,33 +216,35 @@ export default function Historical({ onOpenPageGuide }) {
             </select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="From" hint="Dataset range: 2021-01-01 to 2023-12-31">
+            <Field label="From" hint="Actual data begins 2021-01-01">
               <input
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                min="2021-01-01"
-                max="2023-12-31"
+                min={HISTORY_START_DATE}
+                max={CURRENT_DATE}
                 className="border border-gray-400 text-sm px-3 w-full min-h-[44px]"
               />
             </Field>
-            <Field label="To" hint="Dataset range: 2021-01-01 to 2023-12-31">
+            <Field label="To" hint={`Projected values available through ${CURRENT_DATE}`}>
               <input
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                min="2021-01-01"
-                max="2023-12-31"
+                min={HISTORY_START_DATE}
+                max={CURRENT_DATE}
                 className="border border-gray-400 text-sm px-3 w-full min-h-[44px]"
               />
             </Field>
           </div>
           <div className="flex flex-wrap gap-2" aria-label="Date range presets">
             {[
-              ["Full 3 Years (2021–2023)", "2021-01-01", "2023-12-31"],
-              ["Year 2021", "2021-01-01", "2021-12-31"],
-              ["Year 2022", "2022-01-01", "2022-12-31"],
-              ["Year 2023", "2023-01-01", "2023-12-31"],
+              ["2021–today", HISTORY_START_DATE, CURRENT_DATE],
+              ...YEAR_PRESETS.map((year) => [
+                `Year ${year}`,
+                `${year}-01-01`,
+                year === Number(CURRENT_DATE.slice(0, 4)) ? CURRENT_DATE : `${year}-12-31`,
+              ]),
             ].map(([label, startDate, endDate]) => (
               <button
                 key={label}
@@ -241,7 +258,7 @@ export default function Historical({ onOpenPageGuide }) {
           </div>
           {invalidDateRange && (
             <p className="text-xs text-red-600" role="alert">
-              Select dates within January 1, 2021–December 31, 2023, with From on or before To.
+              Select dates from January 1, 2021 through today, with From on or before To.
             </p>
           )}
           <div>
@@ -261,17 +278,19 @@ export default function Historical({ onOpenPageGuide }) {
             </div>
           </div>
           <p className="text-xs text-black italic">
-            Chart and figures use the processed historical records returned by FastAPI.
+            Values through each state's latest available date are observed dataset records; later dates use AQI-history regression projections.
           </p>
         </div>
       </Card>
 
       {/* 3 KPI Cards */}
-      <div className="flex flex-col md:grid md:grid-cols-3 gap-3 mb-3">
+      <div className="flex flex-col md:grid md:grid-cols-5 gap-3 mb-3">
         {[
-          { label: "Average AQI", value: averageAqi === null ? "—" : averageAqi.toFixed(1), sub: "Filtered EPA records" },
-          { label: "Peak Recorded AQI", value: peakAqi === null ? "—" : peakAqi.toFixed(0), sub: "Filtered EPA records" },
-          { label: "High AQI Exceedance Days (AQI > 100)", value: String(exceedanceDays), sub: "Distinct calendar days" },
+          { label: "Average AQI", value: averageAqi === null ? "—" : averageAqi.toFixed(1), sub: "Observed + projected rows" },
+          { label: "Peak AQI", value: peakAqi === null ? "—" : peakAqi.toFixed(1), sub: "Observed + projected rows" },
+          { label: "Observed rows", value: String(observedCount), sub: "Actual processed data through the latest available date" },
+          { label: "Projected rows", value: String(projectedCount), sub: "AQI-history regression estimates" },
+          { label: "High AQI days", value: String(exceedanceDays), sub: "AQI > 100" },
         ].map((k) => (
           <Card key={k.label} className="flex items-center justify-between md:flex-col md:text-center md:py-4">
             <div>
@@ -288,6 +307,11 @@ export default function Historical({ onOpenPageGuide }) {
 
       {/* Main Chart Slot: Pure D3 Visualizations */}
       <Card className="mb-3">
+        {timelineWarnings.length > 0 && (
+          <p className="mb-3 text-xs text-amber-800" role="status">
+            {timelineWarnings.join(" ")}
+          </p>
+        )}
         <SectionLabel>
           {dView === "monthly"
             ? "Historical AQI Trend — Monthly View"
@@ -308,7 +332,7 @@ export default function Historical({ onOpenPageGuide }) {
         ) : dView === "daily" ? (
           <>
             <p className="mb-3 text-xs text-gray-600">
-              Each cell represents an observed date; dates without records remain blank. For combined states, cell color uses the maximum AQI and the tooltip lists readings by state.
+              Each cell represents an observed or projected daily value. For combined states, cell color uses the maximum state AQI and the tooltip lists values by state.
             </p>
             <p className="mb-2 text-xs text-gray-600 md:hidden">
               Scroll the calendar horizontally to inspect dates on a small screen.
@@ -348,7 +372,7 @@ export default function Historical({ onOpenPageGuide }) {
                   tabIndex={-1}
                   className="text-sm font-semibold text-brand-header focus:outline focus:outline-2 focus:outline-brand-secondary"
                 >
-                  Daily AQI Readings {selectedHeatmapDate ? `— ${selectedHeatmapDate}` : ""}
+                  Daily AQI Records {selectedHeatmapDate ? `— ${selectedHeatmapDate}` : ""}
                 </h3>
                 <div className="flex items-center gap-3 text-xs text-gray-600">
                   <span>{tableRecords.length} record{tableRecords.length === 1 ? "" : "s"}</span>
@@ -385,10 +409,23 @@ export default function Historical({ onOpenPageGuide }) {
                 </div>
               </div>
               <div className="max-h-80 overflow-auto border border-gray-300">
-                <table aria-label="Daily AQI readings" className="w-full border-collapse text-left text-xs">
+                <table aria-label="Daily AQI records and pollutant details" className="min-w-[1500px] w-full border-collapse text-left text-xs">
                   <thead className="sticky top-0 bg-gray-100 text-brand-header">
                     <tr>
-                      {["Date", "State / Location", "AQI Score", "Severity Level"].map((heading) => (
+                      {[
+                        "Date",
+                        "State",
+                        "Data source",
+                        "AQI",
+                        "Category",
+                        "High AQI alert",
+                        "PM2.5 mean / max",
+                        "PM10 mean / max",
+                        "Ozone mean / max",
+                        "NO2 mean / max",
+                        "SO2 mean / max",
+                        "Model",
+                      ].map((heading) => (
                         <th key={heading} scope="col" className="border border-gray-300 px-3 py-2 font-semibold">
                           {heading}
                         </th>
@@ -416,7 +453,16 @@ export default function Historical({ onOpenPageGuide }) {
                         >
                           <td className="border border-gray-200 px-3 py-2 whitespace-nowrap">{record.date}</td>
                           <td className="border border-gray-200 px-3 py-2">{record.state || "—"}</td>
-                          <td className="border border-gray-200 px-3 py-2 font-semibold">{Number(record.daily_aqi).toFixed(1)}</td>
+                          <td className="border border-gray-200 px-3 py-2 whitespace-nowrap">
+                            {record.data_kind === "observed"
+                              ? "Observed dataset"
+                              : record.model_version === "aqi-history-rf-2021-2026-v3"
+                                ? `AQI regression projection (context n=${record.baseline_sample_count})`
+                                : `Seasonal estimate (n=${record.baseline_sample_count})`}
+                          </td>
+                          <td className="border border-gray-200 px-3 py-2 font-semibold">
+                            {Number(record.daily_aqi).toFixed(1)}
+                          </td>
                           <td className="border border-gray-200 px-3 py-2">
                             <span
                               className="inline-block px-1.5 py-0.5"
@@ -425,15 +471,31 @@ export default function Historical({ onOpenPageGuide }) {
                               {severity.label}
                             </span>
                           </td>
+                          <td className="border border-gray-200 px-3 py-2">
+                            {record.high_aqi_alert ? "Yes" : "No"}
+                          </td>
+                          {["pm25", "pm10", "o3", "no2", "so2"].map((key) => {
+                            const reading = record.pollutants?.[key];
+                            return (
+                              <td key={key} className="border border-gray-200 px-3 py-2 whitespace-nowrap">
+                                {reading
+                                  ? `${reading.mean.toFixed(2)} / ${reading.max.toFixed(2)} ${reading.unit}`
+                                  : "—"}
+                              </td>
+                            );
+                          })}
+                          <td className="border border-gray-200 px-3 py-2 whitespace-nowrap">
+                            {record.model_version || "—"}
+                          </td>
                         </tr>
                       );
                     })}
                     {tableRecords.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="px-3 py-5 text-center text-gray-500">
+                        <td colSpan={12} className="px-3 py-5 text-center text-gray-500">
                           {selectedHeatmapDate
-                            ? "No daily readings for the selected date."
-                            : "No daily readings are available for this filter."}
+                            ? "No AQI rows for the selected date."
+                            : "No AQI records are available for this filter."}
                         </td>
                       </tr>
                     )}
@@ -453,8 +515,10 @@ export default function Historical({ onOpenPageGuide }) {
 
       <Card className="bg-gray-50">
         <p className="text-xs text-black">
-          Inspect data trends to identify seasonal patterns, anomaly periods, and long-term changes
-          in air quality. Switch between Daily and Monthly views to adjust granularity.
+          Dates covered by the processed dataset are actual values. Later AQI values are
+          regression projections trained on 2021–2026 AQI values, location, and calendar patterns.
+          Pollutant averages shown are context only, not model inputs or measured data.
+          Switch between Daily and Monthly views to adjust granularity.
         </p>
       </Card>
     </div>

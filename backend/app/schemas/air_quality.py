@@ -82,6 +82,40 @@ class DailyRecordResponse(APIModel):
     data_version: str
 
 
+class TimelineQuery(APIModel):
+    start_date: ISODate = Field(description="Inclusive start date within coverage, YYYY-MM-DD.")
+    end_date: ISODate = Field(description="Inclusive end date no later than today, YYYY-MM-DD.")
+
+    @model_validator(mode="after")
+    def check_date_order(self) -> "TimelineQuery":
+        if self.start_date > self.end_date:
+            raise PydanticCustomError("date_order", "start_date must not be after end_date.")
+        return self
+
+
+class TimelineRecord(APIModel):
+    location_id: str
+    date: date
+    aqi: float = Field(ge=0, le=500)
+    category: Category
+    high_aqi_alert: bool
+    pollutants: dict[str, PollutantReading]
+    data_kind: Literal["observed", "seasonal_projection"]
+    model_version: str | None
+    reference_aqi: int | None = Field(default=None, ge=0, le=500)
+    baseline_sample_count: int = Field(ge=0)
+
+
+class TimelineResponse(APIModel):
+    location_id: str
+    start_date: date
+    end_date: date
+    data_version: str
+    projection_status: Literal["not_requested", "ready", "unavailable"] = "not_requested"
+    warnings: list[str] = Field(default_factory=list)
+    items: list[TimelineRecord]
+
+
 class HistoryPoint(APIModel):
     period_start: date
     period_end: date
@@ -119,9 +153,8 @@ class ColumnInfo(APIModel):
 
 
 class DatasetSource(APIModel):
-    archive_name: str
-    archive_sha256: str
-    archive_member: str
+    source_file: str
+    source_sha256: str
     csv_sha256: str
     processing_notebook: str
 

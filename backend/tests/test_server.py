@@ -50,11 +50,12 @@ def test_uvicorn_startup_http_and_shutdown() -> None:
                 "/api/v1/locations",
                 "/api/v1/air-quality/{location_id}/latest",
                 "/api/v1/air-quality/{location_id}/history",
+                "/api/v1/air-quality/{location_id}/records",
             }
             metadata = client.get("/api/v1/metadata").json()
-            assert metadata["dataset"]["verified_row_count"] == 4380
+            assert metadata["dataset"]["verified_row_count"] == 7844
             latest = client.get("/api/v1/air-quality/california/latest").json()
-            assert latest["date"] == "2023-12-31" and latest["aqi"] == 90
+            assert latest["date"] == "2026-05-31" and latest["aqi"] == 80
             history = client.get(
                 "/api/v1/air-quality/california/history",
                 params={"start_date": "2021-01-01", "end_date": "2021-01-01"},

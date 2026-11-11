@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { submitAqiPrediction } from "../api/client";
 import {
-  AQIScaleReference,
   Card,
   Field,
   PageGuideButton,
@@ -9,11 +9,45 @@ import {
   SectionLabel,
   StatusBadge,
 } from "../components/ui";
-import { D3HourlyLineChart } from "../components/D3Charts";
+import { getAQICategory, getLocalDateString } from "../utils/aqi";
 
-export default function Forecast({ onNavigate, profileSaved, hourlyData, onOpenPageGuide }) {
+const POLLUTANT_NAMES = {
+  pm25: "PM2.5 — Fine Particles",
+  pm10: "PM10 — Coarse Particles",
+  o3: "Ozone",
+  no2: "Nitrogen Dioxide",
+  so2: "Sulfur Dioxide",
+};
+
+export default function Forecast({ onNavigate, profileSaved, onOpenPageGuide }) {
   const [location, setLocation] = useState("California");
+  const [prediction, setPrediction] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const tomorrow = getLocalDateString(1);
   const handleAdvisory = () => onNavigate(profileSaved ? "advisory" : "profile");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setPrediction(null);
+    setError("");
+    submitAqiPrediction(location, tomorrow)
+      .then((result) => {
+        if (active) setPrediction(result);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Unable to load tomorrow's AQI estimate.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location, tomorrow]);
+
+  const category = prediction ? getAQICategory(prediction.estimated_aqi) : null;
 
   return (
     <div>
@@ -22,9 +56,8 @@ export default function Forecast({ onNavigate, profileSaved, hourlyData, onOpenP
         breadcrumb="Home / Tomorrow's Forecast"
         action={<PageGuideButton onClick={onOpenPageGuide} />}
       />
-      <AQIScaleReference />
 
-      <Card className="mb-3">
+      <Card className="mb-3" data-tour="forecast-location">
         <SectionLabel>Location</SectionLabel>
         <div className="mt-2">
           <Field label="Select Location">
@@ -42,47 +75,83 @@ export default function Forecast({ onNavigate, profileSaved, hourlyData, onOpenP
         </div>
       </Card>
 
-      <Card className="mb-3 flex flex-col items-center justify-center py-6 text-center">
-        <SectionLabel>Predicted AQI — Tomorrow</SectionLabel>
-        <div className="my-2 text-6xl font-bold text-black">118</div>
-        <StatusBadge status="Unhealthy for Sensitive Groups" />
-        <p className="mt-2 text-xs text-black">
-          Illustrative model output · Not a state-specific forecast
-        </p>
+      <Card
+        className="mb-3 flex flex-col items-center justify-center py-6 text-center"
+        data-tour="forecast-plot"
+      >
+        <SectionLabel>Model-estimated AQI — {tomorrow}</SectionLabel>
+        {loading ? (
+          <p className="my-5 text-xs text-gray-500">Running the AQI model…</p>
+        ) : prediction ? (
+          <>
+            <div className="my-2 text-6xl font-bold text-black">
+              {prediction.estimated_aqi.toFixed(1)}
+            </div>
+            <StatusBadge status={category.label} />
+            <p className="mt-2 text-xs text-black">
+              {location} · AQI regression trained on daily 2021–2026 AQI values
+            </p>
+          </>
+        ) : (
+          <p className="my-5 text-sm text-red-700" role="alert">
+            {error || "Tomorrow's AQI estimate is unavailable."}
+          </p>
+        )}
       </Card>
 
-      <Card className="mb-3">
-        <SectionLabel>Health Warning</SectionLabel>
-        <p className="text-sm leading-relaxed text-black">
-          The illustrative AQI value of 118 falls in the Unhealthy for Sensitive Groups range.
-          Individuals with respiratory conditions such as asthma, as well as elderly individuals
-          and children, should avoid prolonged outdoor exertion. This example is not a measured
-          reading or a forecast for {location}.
-        </p>
-      </Card>
+      {prediction && (
+        <Card className="mb-3">
+          <SectionLabel>Historical Seasonal Pollutant Context</SectionLabel>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs text-black">
+              <thead className="bg-gray-100 text-brand-header">
+                <tr>
+                  <th scope="col" className="border border-gray-300 px-3 py-2">Pollutant</th>
+                  <th scope="col" className="border border-gray-300 px-3 py-2">Mean</th>
+                  <th scope="col" className="border border-gray-300 px-3 py-2">Maximum</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(prediction.pollutants).map(([key, reading]) => (
+                  <tr key={key}>
+                    <th scope="row" className="border border-gray-200 px-3 py-2 font-medium">
+                      {POLLUTANT_NAMES[key] || key}
+                    </th>
+                    <td className="border border-gray-200 px-3 py-2">
+                      {reading.mean.toFixed(3)} {reading.unit}
+                    </td>
+                    <td className="border border-gray-200 px-3 py-2">
+                      {reading.max.toFixed(3)} {reading.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-gray-700">
+            These values are historical averages for the same calendar date. They provide
+            pollutant context and are not inputs to the AQI-only regression. The AQI estimate is
+            learned from historical AQI values and location/calendar patterns; it is not a live
+            reading. Model version: {prediction.model_version}.
+          </p>
+        </Card>
+      )}
+
+      {prediction && (
+        <Card className="mb-3">
+          <SectionLabel>Health Guidance</SectionLabel>
+          <p className="text-sm leading-relaxed text-black">{category.guidance}</p>
+        </Card>
+      )}
 
       <Card className="mb-3 bg-gray-50">
         <SectionLabel>What does this mean for me?</SectionLabel>
         <p className="mb-3 text-xs text-black">
-          Get rule-based guidance based on your health profile and estimated AQI exposure.
+          Get guidance using your health profile and the model-predicted AQI.
         </p>
         <PrimaryButton onClick={handleAdvisory} className="w-full md:w-auto">
           {profileSaved ? "View My Advisory →" : "Set Up Health Profile →"}
         </PrimaryButton>
-      </Card>
-
-      <Card className="mb-3" data-tour="forecast-plot">
-        <SectionLabel>Hourly Predicted AQI — Illustrative Profile</SectionLabel>
-        <div className="h-[200px] w-full">
-          <D3HourlyLineChart data={hourlyData} height={200} domain={[0, 500]} />
-        </div>
-      </Card>
-
-      <Card className="bg-gray-50">
-        <p className="text-xs text-black">
-          The connected backend provides historical observations but no live forecast endpoint.
-          The value and chart are illustrative only and are not EPA observations.
-        </p>
       </Card>
     </div>
   );

@@ -504,6 +504,9 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                             <span class="text-gray-600">Daily AQI:</span>
                             <span style="background:${getAQICategory(d.daily_aqi).color};color:${getAQICategory(d.daily_aqi).text}" class="px-1 font-bold">${d.daily_aqi} (${getAQICategory(d.daily_aqi).label})</span>
                         </div>
+                        <div class="text-[11px] text-gray-600 mt-1">
+                            Source: ${d.data_kind === 'observed' ? 'Observed dataset' : 'Seasonal model projection'}
+                        </div>
                         <div class="text-[11px] text-gray-500 mt-1 flex justify-between">
                             <span>PM2.5: ${d.pm25} µg/m³</span>
                             <span>O3: ${d.o3} ppb</span>
@@ -542,6 +545,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                     event,
                     `<div class="font-bold text-gray-900 text-xs">${d.date} (${d.state})</div>
                     <div class="px-1 text-xs font-semibold" style="background:${getAQICategory(d.daily_aqi).color};color:${getAQICategory(d.daily_aqi).text}">Daily AQI: ${d.daily_aqi} (${getAQICategory(d.daily_aqi).label})</div>
+                    <div class="text-[11px] text-gray-600">Source: ${d.data_kind === 'observed' ? 'Observed dataset' : 'Seasonal model projection'}</div>
                     <div class="text-[11px] text-gray-600">PM2.5: ${d.pm25} µg/m³ · O3: ${d.o3} ppb</div>`,
                     40,
                 );

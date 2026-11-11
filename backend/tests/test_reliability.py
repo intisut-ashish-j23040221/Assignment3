@@ -22,7 +22,7 @@ ADVISORY = "/api/v1/advisories"
 BASE = {"location_id": "california", "date": "2021-01-01"}
 ORIGIN = {"Origin": "http://localhost:5173"}
 SECRET = "PRIVATE-HEALTH-TEST-SENTINEL"
-REFERENCES = json.loads((Path(__file__).parent / "fixtures/a2_aqi_reference.json").read_text())[
+REFERENCES = json.loads((Path(__file__).parent / "fixtures/latest_aqi_reference.json").read_text())[
     "cases"
 ]
 
@@ -166,7 +166,7 @@ def test_mixed_repeated_and_concurrent_requests_use_real_inference(real_client):
             response = client.get("/api/v1/" + operation, headers=ORIGIN)
         elif operation == "latest":
             response = client.get("/api/v1/air-quality/california/latest", headers=ORIGIN)
-            assert response.json()["aqi"] == 90
+            assert response.json()["aqi"] == 80
         elif operation == "live":
             response = client.get("/health/live", headers=ORIGIN)
         elif operation == "advisory":
@@ -203,7 +203,7 @@ def test_mixed_repeated_and_concurrent_requests_use_real_inference(real_client):
 def test_dataset_recovery_requires_restart_and_preserves_loaded_state(tmp_path, kind):
     pytest.importorskip("sklearn")
     dataset = tmp_path / "dataset.csv"
-    original = (BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2023.csv").read_bytes()
+    original = (BACKEND_DIR / "assets/data/processed_daily_aqi_2021_2026.csv").read_bytes()
     if kind == "corrupt":
         dataset.write_bytes(b"SYNTHETIC CORRUPT TEST FILE")
     settings = Settings(_env_file=None, model_provider="a2_aqi", data_path=dataset)
@@ -238,7 +238,7 @@ def test_model_recovery_requires_restart_with_verified_bytes(tmp_path, kind):
     with TestClient(create_app(settings, model_provider=A2AQIProvider(artifact))) as client:
         assert client.get("/health/ready").status_code == 200
         assert client.post(AQI, json=BASE).json()["estimated_aqi"] == pytest.approx(
-            61.94636884631777
+            61.98191987741626
         )
 
 
@@ -287,7 +287,7 @@ def test_real_provider_recovers_after_one_inference_failure(
         assert response.headers["cache-control"] == "no-store"
         assert client.get("/health/live").status_code == 200
         assert client.post(AQI, json=BASE).json()["estimated_aqi"] == pytest.approx(
-            61.94636884631777
+            61.98191987741626
         )
         assert calls == 2
 
@@ -318,7 +318,7 @@ def test_invalid_provider_environment_is_rejected_instead_of_falling_back(monkey
 def test_openapi_matches_frontend_contract_and_current_capabilities(real_client):
     _, client = real_client
     spec = client.get("/openapi.json").json()
-    assert len(spec["paths"]) == 9
+    assert len(spec["paths"]) == 10
     for path in [AQI, ADVISORY]:
         operation = spec["paths"][path]["post"]
         assert set(operation["requestBody"]["content"]) == {"application/json"}

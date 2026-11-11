@@ -73,24 +73,41 @@ export async function fetchHistoricalAQI(location, startDate, endDate, signal) {
       const params = new URLSearchParams({
         start_date: startDate,
         end_date: endDate,
-        granularity: "daily",
       });
       const history = await requestJson(
-        `/api/v1/air-quality/${locationId}/history?${params}`,
+        `/api/v1/air-quality/${locationId}/records?${params}`,
         { signal },
       );
-      return history.items.map((item) => ({
-        date: item.period_start,
-        daily_aqi: item.mean_aqi,
-        min_aqi: item.min_aqi,
-        max_aqi: item.max_aqi,
-        sample_count: item.sample_count,
-        state: name,
-      }));
+      return {
+        items: history.items.map((item) => ({
+          date: item.date,
+          daily_aqi: item.aqi,
+          aqi_category: item.category,
+          pollutants: item.pollutants,
+          pm25: item.pollutants.pm25.mean,
+          o3: item.pollutants.o3.mean,
+          data_kind: item.data_kind,
+          model_version: item.model_version,
+          reference_aqi: item.reference_aqi,
+          baseline_sample_count: item.baseline_sample_count,
+          high_aqi_alert: item.high_aqi_alert,
+          state: name,
+        })),
+        projection_status: history.projection_status,
+        warnings: history.warnings,
+      };
     }),
   );
 
-  return histories.flat();
+  return {
+    items: histories.flatMap((history) => history.items),
+    projection_status: histories.some((history) => history.projection_status === "unavailable")
+      ? "unavailable"
+      : histories.some((history) => history.projection_status === "ready")
+        ? "ready"
+        : "not_requested",
+    warnings: [...new Set(histories.flatMap((history) => history.warnings))],
+  };
 }
 
 export async function submitAqiPrediction(location, date, signal) {

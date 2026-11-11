@@ -1,37 +1,49 @@
 # How PHAS produces personalized guidance
 
 PHAS runs the selected A2 AQI regressor, calibrated health classifier and exposure-persona clusterer
-for a historical advisory. It then applies small, deterministic guidance rules. The models provide
+for an advisory using either a historical record or an AQI-history regression projection for
+today/tomorrow. It then
+applies small, deterministic guidance rules. The models provide
 the AQI estimate and a separate descriptive profile assessment; they do **not** generate the advice.
 The response identifies the advice distinction with `guidance_kind: rule_based_airnow` and a
 separate `guidance_version: airnow-scenario-v1`.
 
 ## Data integrity and request flow
 
-`PredictionService.advisory()` reuses the same validated AQI path as `/predictions/aqi`. That path
-selects the genuine state/date and ten pollutant measurements, keeps the original 17-feature order,
-uses the saved scaler/regressor, and validates the result and model version. The explicitly declared
+`PredictionService.advisory()` reuses the same validated AQI path as `/predictions/aqi`. Historical
+dates select the genuine state/date and ten pollutant measurements, keep the original 17-feature
+order, use the saved scaler/regressor, and validate the result and model version. The explicitly declared
 nine profile fields are passed separately to Model 1; its probability and the predicted AQI are then
 passed to Model 3. The downstream rule function receives the temporary profile and validated AQI
 estimate, but does not read or modify the CSV, reference AQI, categories, alerts, model files or
 dependency locks. Models and rules do not fetch web data at runtime.
 
+Dates covered by the 2021–2026 dataset use their historical pollutant measurements and the
+refreshed pollutant-based AQI regressor. Today's and tomorrow's AQI estimates use a separate
+regression trained directly on available 2021–2026 daily AQI targets, with location and calendar
+features. Same-calendar-day pollutant averages may be returned as context but are not model inputs.
+The estimate has no reference AQI and does not use live measurements. Model 1, Model 3, and
+guidance all consume the exact AQI estimate returned by the applicable AQI model. Model 1 remains
+trained on separate health-survey data; the AQI dataset has no health-vulnerability labels.
+
 `app/services/advisory.py` is the separate downstream rule layer. It receives the validated numeric
 estimate and the temporary profile, then produces a new response. There is no profile database,
 cache, inference history or logging of submitted values.
 
-The profile page also supports `POST /api/v1/advisories/exposure`, which applies the same rules
-directly to a user-entered AQI exposure value. With `include_model_assessment: true`, it also runs
+The separate `POST /api/v1/advisories/exposure` endpoint remains available for clients that need to
+apply the same rules directly to a user-entered AQI exposure value. With
+`include_model_assessment: true`, it also runs
 Models 1 and 3; Model 2 is not run because the AQI value is user-supplied. By default, the route
 remains rule-based and does not require the model provider. This separate scenario is not a measured
 reading or forecast; the selected benchmark location is contextual only. It does not persist profile
 details.
 Metadata reports this path separately as `user_supplied_aqi_guidance`; the existing
-`personalized_advisories` capability describes the model-enabled historical advisory path.
+`personalized_advisories` capability describes the model-enabled historical and today/tomorrow
+AQI-history advisory path.
 
 Model 1 predicts `VULNERABLE_HEALTH`, a self-reported fair/poor general-health outcome; it does not
 predict pollution-caused harm or diagnose a condition. Model 3 was fitted on simulated
-vulnerability/AQI combinations rather than linked health/exposure outcomes. As Agglomerative
+vulnerability/AQI combinations using latest AQI estimates rather than linked health/exposure outcomes. As Agglomerative
 clustering has no native prediction method, new samples are assigned to the nearest fitted cluster
 centroid. The resulting persona is descriptive, not a clinically validated risk estimate.
 
