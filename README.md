@@ -1,4 +1,4 @@
-# PHAS Assignment 3
+# Personal Health Advisory System (PHAS)
 
 PHAS displays processed air-quality data for California, Illinois, New York, and Texas, and provides
 AQI estimates and health-profile guidance. Its active dataset contains 7,844 daily records from
