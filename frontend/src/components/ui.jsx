@@ -60,7 +60,7 @@ export function PrimaryButton({ onClick, children, className = "", disabled = fa
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`bg-brand-cta border border-brand-cta text-black text-sm px-5 min-h-[44px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed ${className}`}
+      className={`bg-brand-cta border border-brand-cta btn-is-primary text-black text-sm px-5 min-h-[44px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </button>

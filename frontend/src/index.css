@@ -25,3 +25,7 @@ body,
   color: #000000;
   background-color: #ffffff;
 }
+
+button.btn-is-primary {
+  border-radius: 20px;
+}

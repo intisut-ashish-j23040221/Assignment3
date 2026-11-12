@@ -28,7 +28,7 @@ start "PHAS Backend" "%ComSpec%" /k "set PHAS_MODEL_PROVIDER=a2_aqi&& .venv-mode
 popd
 
 pushd "%ROOT%frontend"
-start "PHAS Frontend" "%ComSpec%" /k "npm run dev"
+start "PHAS Frontend" "%ComSpec%" /k "npm start"
 popd
 
 echo PHAS is starting.
