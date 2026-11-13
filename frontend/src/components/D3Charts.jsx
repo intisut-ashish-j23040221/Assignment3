@@ -91,6 +91,11 @@ function formatCell(value) {
     return String(value);
 }
 
+function formatPollutantReading(reading) {
+    if (!reading) return "-";
+    return `${Number(reading.mean).toFixed(2)} / ${Number(reading.max).toFixed(2)} ${reading.unit}`
+}
+
 function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, title }) {
     const chartData = Array.isArray(data) ? data : [];
     const [selectedKey, setSelectedKey] = useState(null);
@@ -152,11 +157,13 @@ function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, tit
                                     isSelected ? 'bg-brand-cta/20' : 'hover:bg-gray-100'
                                 }`}
                             >
-                                {columns.map((column) => (
-                                    <td key={column.key} className="border border-gray-200 px-2 py-1.5 whitespace-nowrap">
-                                        {formatCell(row[column.key])}
-                                    </td>
-                                ))}
+                                {columns.map((column) => {
+                                    const value = column.getValue ? column.getValue(row) : row[column.key];
+                                    const displayValue = column.format ? column.format(value) : formatCell(value); 
+                                    return (<td key={column.key} className="border border-gray-200 px-2 py-1.5 whitespace-nowrap">
+                                        {formatCell(displayValue)}
+                                    </td>)
+                                })}
                             </tr>
                         );
                     })}
@@ -544,10 +551,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                         </div>
                         <div class="flex items-center justify-between gap-4 text-xs">
                             <span class="text-gray-600">Daily AQI:</span>
-                            <span style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}" class="px-1 font-bold">${escapeHtml(d.daily_aqi)} (${escapeHtml(category.label)})</span>
-                        </div>
-                        <div class="text-[11px] text-gray-600 mt-1">
-                            Source: ${d.data_kind === 'observed' ? 'Observed dataset' : 'Seasonal model projection'}
+                            <span style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}" class="px-1 font-bold">${escapeHtml(Number(d.daily_aqi).toFixed(2))} (${escapeHtml(category.label)})</span>
                         </div>
                         <div class="text-[11px] text-gray-500 mt-1 flex justify-between">
                             <span>PM2.5: ${escapeHtml(d.pm25)} µg/m³</span>
@@ -579,7 +583,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('tabindex', 0)
             .attr('role', 'button')
             .attr('aria-pressed', d => selectedKey === `${d.date}-${d.state}`)
-            .attr('aria-label', d => `${d.date}, ${d.state}, AQI ${d.daily_aqi}`)
+            .attr('aria-label', d => `${d.date}, ${d.state}, AQI ${Number(d.daily_aqi).toFixed(2)}`)
             .on('mousemove focus', function (event, d) {
                 const category = getAQICategory(d.daily_aqi);
                 showTooltip(
@@ -587,8 +591,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                     containerRef.current,
                     event,
                     `<div class="font-bold text-gray-900 text-xs">${escapeHtml(d.formattedDate)} (${escapeHtml(d.state)})</div>
-                    <div class="px-1 text-xs font-semibold" style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}">Daily AQI: ${escapeHtml(d.daily_aqi)} (${escapeHtml(category.label)})</div>
-                    <div class="text-[11px] text-gray-600">Source: ${d.data_kind === 'observed' ? 'Observed dataset' : 'Seasonal model projection'}</div>
+                    <div class="px-1 text-xs font-semibold" style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}">Daily AQI: ${escapeHtml(Number(d.daily_aqi).toFixed(2))} (${escapeHtml(category.label)})</div>
                     <div class="text-[11px] text-gray-600">PM2.5: ${escapeHtml(d.pm25)} µg/m³ · O3: ${escapeHtml(d.o3)} ppm</div>`,
                     40,
                 );
@@ -1397,7 +1400,7 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
     );
 }
 
-const column = (key, label = key.replaceAll('_', ' ')) => ({ key, label });
+const column = (key, label = key.replaceAll('_', ' '), options = {}) => ({ key, label, ...options });
 
 export function D3PollutantBreakdownDonut({ data = EMPTY_ARRAY, height = 280 }) {
     const chartData = useMemo(
@@ -1786,12 +1789,20 @@ export function D3HourlyExposureHeatmap({ data = EMPTY_ARRAY, height = 230 }) {
 
 export function D3HistoricalTimeline({ data = [], height = 340 }) {
     const chartData = Array.isArray(data) ? data : [];
-    const columns = chartData.length
-        ? Object.keys(chartData[0])
-            .filter(key => key !== 'parsedDate')
-            .map(key => column(key))
-        : [column('state'), column('date'), column('daily_aqi', 'Daily AQI'), column('aqi_category'), column('pm25'), column('pm10'), column('o3'), column('no2'), column('so2'), column('high_aqi_alert')];
-
+    const columns = [
+        column("date", "Date"),
+        column("daily_aqi", "Daily AQI", { format: value => Number.isFinite(+value) ? Number(value).toFixed(2) : "-" }),
+        column("aqi_category", "AQI Category"),
+        column("high_aqi_alert", "High AQI Alert", { format: v => v ? "Yes" : "No" }),
+        ...[
+            ["pm25", "PM2.5 mean / max"],
+            ["pm10", "PM10 mean / max"],
+            ["o3", "Ozone mean / max"],
+            ["no2", "NO2 mean / max"],
+            ["so2", "SO2 mean / max"],
+        ].map(([key, label]) => column(key, label, { getValue: row => row.pollutants?.[key], format: formatPollutantReading }))
+    ]
+    
     return (
         <InteractiveChartFrame
             data={chartData}
