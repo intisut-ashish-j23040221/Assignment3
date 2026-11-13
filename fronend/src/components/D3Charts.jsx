@@ -1,7 +1,39 @@
 // frontend/src/components/D3Charts.jsx
-import React, { useRef, useEffect, useId, useState } from 'react';
+import React, { useRef, useEffect, useId, useMemo, useState } from 'react';
 import * as d3 from 'd3';
 import { EPA_AQI_CATEGORIES, getAQICategory } from '../utils/aqi';
+
+const EMPTY_ARRAY = [];
+const POLLUTANT_FULL_NAMES = {
+    'PM2.5': 'Fine Particles',
+    PM10: 'Coarse Particles',
+    O3: 'Ground-level Ozone',
+    NO2: 'Nitrogen Dioxide',
+    SO2: 'Sulfur Dioxide',
+};
+
+function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatPollutantUnit(unit) {
+    return unit === 'ug/m3' || unit === 'µg/m3' ? 'µg/m³' : unit;
+}
+
+function parseIsoDateLocal(dateValue) {
+    if (dateValue instanceof Date) return dateValue;
+    if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+        const [year, month, day] = dateValue.split('-').map(Number);
+        return new Date(year, month - 1, day);
+    }
+    return new Date(dateValue);
+}
 
 function useContainerWidth(containerRef) {
     const [width, setWidth] = useState(0);
@@ -70,6 +102,18 @@ function formatCell(value) {
     return String(value);
 }
 
+function formatTooltipNumber(value) {
+    const number = Number(value);
+    return value !== null && value !== undefined && value !== '' && Number.isFinite(number)
+        ? number.toFixed(2)
+        : '—';
+}
+
+function formatPollutantReading(reading) {
+    if (!reading) return '—';
+    return `${Number(reading.mean).toFixed(2)} / ${Number(reading.max).toFixed(2)} ${reading.unit}`;
+}
+
 function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, title }) {
     const chartData = Array.isArray(data) ? data : [];
     const [selectedKey, setSelectedKey] = useState(null);
@@ -131,11 +175,15 @@ function InteractiveChartFrame({ data, rowKey, columns, height, renderChart, tit
                                     isSelected ? 'bg-brand-cta/20' : 'hover:bg-gray-100'
                                 }`}
                             >
-                                {columns.map((column) => (
-                                    <td key={column.key} className="border border-gray-200 px-2 py-1.5 whitespace-nowrap">
-                                        {formatCell(row[column.key])}
-                                    </td>
-                                ))}
+                                {columns.map((column) => {
+                                    const value = column.getValue ? column.getValue(row) : row[column.key];
+                                    const displayValue = column.format ? column.format(value) : formatCell(value);
+                                    return (
+                                        <td key={column.key} className="border border-gray-200 px-2 py-1.5 whitespace-nowrap">
+                                            {displayValue}
+                                        </td>
+                                    );
+                                })}
                             </tr>
                         );
                     })}
@@ -241,11 +289,31 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
         const innerHeight = height - margin.top - margin.bottom;
         const height2 = height - margin2.top - margin2.bottom;
 
-        // Parse dates
+        // Parse dates in local browser time so d3.scaleTime() ticks and tooltips align across timezones
         const parsedData = data.map(d => ({
             ...d,
-            parsedDate: d.parsedDate || new Date(d.date)
-        })).sort((a, b) => a.parsedDate - b.parsedDate);
+            parsedDate: d.parsedDate instanceof Date ? d.parsedDate : parseIsoDateLocal(d.date),
+            formattedDate: typeof d.date === 'string' ? d.date : d3.timeFormat('%Y-%m-%d')(parseIsoDateLocal(d.date)),
+        })).sort((a, b) => a.parsedDate - b.parsedDate || String(a.state || '').localeCompare(String(b.state || '')));
+
+        // Aggregate by date when multiple states are present so the primary timeline path never zig-zags
+        const stateGroups = d3.group(parsedData, d => d.state || 'Default');
+        const isMultiState = stateGroups.size > 1;
+        const primarySeries = isMultiState
+            ? Array.from(
+                d3.rollup(
+                    parsedData,
+                    records => {
+                        const maxRecord = records.reduce((best, r) => (r.daily_aqi > best.daily_aqi ? r : best), records[0]);
+                        return {
+                            ...maxRecord,
+                            state: `All States Max (${maxRecord.state})`,
+                        };
+                    },
+                    d => d.formattedDate,
+                ).values(),
+            ).sort((a, b) => a.parsedDate - b.parsedDate)
+            : parsedData;
 
         svg.attr('viewBox', `0 0 ${width} ${height}`)
            .attr('width', '100%')
@@ -286,41 +354,11 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
         const context = svg.append('g')
             .attr('transform', `translate(${margin2.left},${margin2.top})`);
 
-        // EPA Threshold Background Zones in main chart
-        const epaBands = EPA_AQI_CATEGORIES.map(category => ({
-            y0: category.min,
-            y1: category.max,
-            color: category.bg,
-            opacity: 0.08,
-            label: category.label,
-        }));
-
-        epaBands.forEach(band => {
-            const yBottom = Math.max(0, y(band.y0));
-            const yTop = Math.max(0, y(Math.min(band.y1, y.domain()[1])));
-            if (yBottom > yTop) {
-                focus.append('rect')
-                    .attr('x', 0)
-                    .attr('width', innerWidth)
-                    .attr('y', yTop)
-                    .attr('height', yBottom - yTop)
-                    .attr('fill', band.color)
-                    .attr('opacity', band.opacity);
-            }
-        });
-
         // Grid lines
         focus.append('g')
             .attr('class', 'grid')
-            .attr('opacity', 0.15)
+            .attr('opacity', 0.1)
             .call(d3.axisLeft(y).tickSize(-innerWidth).tickFormat(''));
-
-        // Area generator
-        const area = d3.area()
-            .x(d => x(d.parsedDate))
-            .y0(innerHeight)
-            .y1(d => y(d.daily_aqi))
-            .curve(d3.curveMonotoneX);
 
         // Line generator
         const line = d3.line()
@@ -334,23 +372,8 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .y(d => y2(d.daily_aqi))
             .curve(d3.curveMonotoneX);
 
-        // Add area with gradient
-        const gradientId = `timeline-aqi-grad-${chartId}`;
-        const grad = svg.append('defs').append('linearGradient')
-            .attr('id', gradientId)
-            .attr('x1', '0%').attr('y1', '0%')
-            .attr('x2', '0%').attr('y2', '100%');
-        grad.append('stop').attr('offset', '0%').attr('stop-color', '#294A70').attr('stop-opacity', 0.35);
-        grad.append('stop').attr('offset', '100%').attr('stop-color', '#294A70').attr('stop-opacity', 0.02);
-
-        const focusArea = focus.append('path')
-            .datum(parsedData)
-            .attr('clip-path', `url(#${clipId})`)
-            .attr('fill', `url(#${gradientId})`)
-            .attr('d', area);
-
         const focusLine = focus.append('path')
-            .datum(parsedData)
+            .datum(primarySeries)
             .attr('clip-path', `url(#${clipId})`)
             .attr('fill', 'none')
             .attr('stroke', '#294A70')
@@ -383,9 +406,9 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
 
         // Mini Context Chart
         context.append('path')
-            .datum(parsedData)
+            .datum(primarySeries)
             .attr('fill', 'none')
-            .attr('stroke', '#94a3b8')
+            .attr('stroke', '#294A70')
             .attr('stroke-width', 1)
             .attr('d', line2);
 
@@ -396,7 +419,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
 
         context.append('text')
             .attr('x', 0)
-            .attr('y', -5)
+            .attr('y', 4)
             .attr('font-size', '9px')
             .attr('fill', '#64748b')
             .text('Drag window below to zoom & filter dates:');
@@ -406,7 +429,6 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
         const updateFocus = (domain) => {
             x.domain(domain);
             focusLine.attr('d', line);
-            focusArea.attr('d', area);
             focus.selectAll('circle.data-point').attr('cx', d => x(d.parsedDate));
             crosshair.attr('x1', 0).attr('x2', 0).style('opacity', 0);
             hoverDot.style('opacity', 0);
@@ -482,9 +504,9 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                 const [mouseX] = d3.pointer(event);
                 const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
                 const x0 = x.invert(mouseX);
-                const i = bisectDate(parsedData, x0, 1);
-                const d0 = parsedData[i - 1];
-                const d1 = parsedData[i];
+                const i = bisectDate(primarySeries, x0, 1);
+                const d0 = primarySeries[i - 1];
+                const d1 = primarySeries[i];
                 if (!d0) return;
                 const d = !d1 ? d0 : (x0 - d0.parsedDate > d1.parsedDate - x0 ? d1 : d0);
 
@@ -494,19 +516,20 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                 crosshair.attr('x1', posX).attr('x2', posX).style('opacity', 1);
                 hoverDot.attr('cx', posX).attr('cy', posY).style('opacity', 1);
 
+                const category = getAQICategory(d.daily_aqi);
                 tooltip
                     .style('opacity', 1)
                     .html(`
                         <div class="font-bold text-gray-900 border-b pb-1 mb-1 text-xs">
-                            ${d.parsedDate.toISOString().slice(0, 10)} (${d.state})
+                            ${escapeHtml(d.formattedDate)} (${escapeHtml(d.state)})
                         </div>
                         <div class="flex items-center justify-between gap-4 text-xs">
                             <span class="text-gray-600">Daily AQI:</span>
-                            <span style="background:${getAQICategory(d.daily_aqi).color};color:${getAQICategory(d.daily_aqi).text}" class="px-1 font-bold">${d.daily_aqi} (${getAQICategory(d.daily_aqi).label})</span>
+                            <span style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}" class="px-1 font-bold">${escapeHtml(Number(d.daily_aqi).toFixed(2))} (${escapeHtml(category.label)})</span>
                         </div>
                         <div class="text-[11px] text-gray-500 mt-1 flex justify-between">
-                            <span>PM2.5: ${d.pm25} µg/m³</span>
-                            <span>O3: ${d.o3} ppb</span>
+                            <span>PM2.5: ${escapeHtml(formatTooltipNumber(d.pm25))} µg/m³</span>
+                            <span>O3: ${escapeHtml(formatTooltipNumber(d.o3))} ppm</span>
                         </div>
                     `);
                 positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 40);
@@ -528,21 +551,24 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
             .attr('cx', d => x(d.parsedDate))
             .attr('cy', d => y(d.daily_aqi))
             .attr('r', d => selectedKey === `${d.date}-${d.state}` ? 5 : 3)
-            .attr('fill', d => getAQICategory(d.daily_aqi).color)
+            .attr('fill', '#F4A022')
+            .attr('stroke', '#ffffff')
+            .attr('stroke-width', 1.5)
             .attr('opacity', d => selectedKey === null || selectedKey === `${d.date}-${d.state}` ? 1 : 0.25)
             .attr('clip-path', `url(#${clipId})`)
             .attr('tabindex', 0)
             .attr('role', 'button')
             .attr('aria-pressed', d => selectedKey === `${d.date}-${d.state}`)
-            .attr('aria-label', d => `${d.date}, ${d.state}, AQI ${d.daily_aqi}`)
+            .attr('aria-label', d => `${d.date}, ${d.state}, AQI ${Number(d.daily_aqi).toFixed(2)}`)
             .on('mousemove focus', function (event, d) {
+                const category = getAQICategory(d.daily_aqi);
                 showTooltip(
                     tooltip,
                     containerRef.current,
                     event,
-                    `<div class="font-bold text-gray-900 text-xs">${d.date} (${d.state})</div>
-                    <div class="px-1 text-xs font-semibold" style="background:${getAQICategory(d.daily_aqi).color};color:${getAQICategory(d.daily_aqi).text}">Daily AQI: ${d.daily_aqi} (${getAQICategory(d.daily_aqi).label})</div>
-                    <div class="text-[11px] text-gray-600">PM2.5: ${d.pm25} µg/m³ · O3: ${d.o3} ppb</div>`,
+                    `<div class="font-bold text-gray-900 text-xs">${escapeHtml(d.formattedDate)} (${escapeHtml(d.state)})</div>
+                    <div class="px-1 text-xs font-semibold" style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}">Daily AQI: ${escapeHtml(Number(d.daily_aqi).toFixed(2))} (${escapeHtml(category.label)})</div>
+                    <div class="text-[11px] text-gray-600">PM2.5: ${escapeHtml(formatTooltipNumber(d.pm25))} µg/m³ · O3: ${escapeHtml(formatTooltipNumber(d.o3))} ppm</div>`,
                     40,
                 );
             })
@@ -605,11 +631,11 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
 
         const tooltip = d3.select(tooltipRef.current);
 
-        const subgroups = ['avg_pm25', 'avg_o3', 'avg_no2'];
-        const subgroupLabels = { avg_pm25: 'PM2.5 (µg/m³)', avg_o3: 'Ozone (ppb)', avg_no2: 'NO2 (ppb)' };
+        const subgroups = ['avg_aqi', 'max_aqi'];
+        const subgroupLabels = { avg_aqi: 'Average AQI', max_aqi: 'Peak AQI' };
         const color = d3.scaleOrdinal()
             .domain(subgroups)
-            .range(['#294A70', '#F4A022', '#10B981']);
+            .range(['#294A70', '#F4A022']);
 
         const x0 = d3.scaleBand()
             .domain(data.map(d => d.month_name))
@@ -621,7 +647,7 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
             .range([0, x0.bandwidth()])
             .padding(0.08);
 
-        const maxY = d3.max(data, d => Math.max(d.avg_pm25 || 0, d.avg_o3 || 0, d.avg_no2 || 0)) * 1.2 || 50;
+        const maxY = d3.max(data, d => Math.max(d.avg_aqi || 0, d.max_aqi || 0)) * 1.2 || 50;
         const y = d3.scaleLinear()
             .domain([0, maxY])
             .range([innerHeight, 0])
@@ -656,7 +682,7 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
         monthGroup.selectAll('rect')
             .data(d => subgroups.map(key => ({
                 key,
-                value: d[key] || 0,
+                value: d[key] ?? 0,
                 month: d.month_name,
                 month_num: d.month_num,
                 avg_aqi: d.avg_aqi,
@@ -677,9 +703,9 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
             .on('mousemove focus', function (event, d) {
                 d3.select(this).attr('opacity', 1);
                 showTooltip(tooltip, containerRef.current, event, `
-                        <div class="font-bold text-xs text-gray-900">${d.month} — ${subgroupLabels[d.key]}</div>
-                        <div class="text-xs text-gray-700 mt-1">Concentration: <span class="font-semibold">${d.value}</span></div>
-                        <div class="text-[11px] text-gray-500">Overall Month AQI: ${d.avg_aqi}</div>
+                        <div class="font-bold text-xs text-gray-900">${escapeHtml(d.month)} — ${escapeHtml(subgroupLabels[d.key])}</div>
+                        <div class="text-xs text-gray-700 mt-1">${escapeHtml(subgroupLabels[d.key])}: <span class="font-semibold">${escapeHtml(d.value)}</span></div>
+                        <div class="text-[11px] text-gray-500">Overall Month AQI: ${escapeHtml(d.avg_aqi)}</div>
                     `, 35);
             })
             .on('mouseleave blur', function (event, d) {
@@ -708,9 +734,9 @@ function MonthlyBarChart({ data = [], height = 280, selectedKey, onSelect }) {
             .attr('transform', `translate(${width - 240}, 5)`);
 
         subgroups.forEach((key, idx) => {
-            const lg = legend.append('g').attr('transform', `translate(${idx * 78}, 0)`);
+            const lg = legend.append('g').attr('transform', `translate(${idx * 105}, 0)`);
             lg.append('rect').attr('width', 9).attr('height', 9).attr('fill', color(key)).attr('rx', 1);
-            lg.append('text').attr('x', 13).attr('y', 8).attr('font-size', '9px').attr('fill', '#4b5563').text(key.replace('avg_', '').toUpperCase());
+            lg.append('text').attr('x', 13).attr('y', 8).attr('font-size', '9px').attr('fill', '#4b5563').text(subgroupLabels[key]);
         });
 
     }, [data, height, selectedKey, onSelect, containerWidth]);
@@ -830,10 +856,11 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
             .attr('aria-label', d => `${d.zone_name}, age ${d.age}, vulnerability ${d.p_hat}, AQI ${d.simulated_aqi}`)
             .on('mousemove focus', function (event, d) {
                 d3.select(this).attr('r', 6).attr('opacity', 1);
+                const cat = getAQICategory(d.simulated_aqi);
                 showTooltip(tooltip, containerRef.current, event, `
-                        <div class="px-1 font-bold text-xs" style="background:${getAQICategory(d.simulated_aqi).color};color:${getAQICategory(d.simulated_aqi).text}">${getAQICategory(d.simulated_aqi).label} · ${d.zone_name}</div>
-                        <div class="text-xs text-gray-600">Age: ${d.age} · Asthma: ${d.has_asthma ? 'Yes' : 'No'} · Smoker: ${d.is_smoker ? 'Yes' : 'No'}</div>
-                        <div class="text-xs font-mono mt-1 text-brand-header">p_hat: ${d.p_hat} | AQI: ${d.simulated_aqi}</div>
+                        <div class="px-1 font-bold text-xs" style="background:${escapeHtml(cat.color)};color:${escapeHtml(cat.text)}">${escapeHtml(cat.label)} · ${escapeHtml(d.zone_name)}</div>
+                        <div class="text-xs text-gray-600">Age: ${escapeHtml(d.age)} · Asthma: ${d.has_asthma ? 'Yes' : 'No'} · Smoker: ${d.is_smoker ? 'Yes' : 'No'}</div>
+                        <div class="text-xs font-mono mt-1 text-brand-header">p_hat: ${escapeHtml(d.p_hat)} | AQI: ${escapeHtml(d.simulated_aqi)}</div>
                     `, 35);
             })
             .on('mouseleave blur', function (event, d) {
@@ -948,6 +975,10 @@ function RiskMatrixScatter({ data = [], userPoint = null, height = 340, selected
             });
         g.call(zoom);
 
+        return () => {
+            svg.selectAll('*').interrupt();
+        };
+
     }, [data, userPoint, height, selectedKey, onSelect, containerWidth]);
 
     return (
@@ -1038,8 +1069,8 @@ function RadialGauge({ aqi = 75, whoScore = 3, maxAQI = 500, size = 260, selecte
                     tooltip,
                     containerRef.current,
                     event,
-                    `                    <div class="px-1 font-semibold" style="background:${gaugeCategory.color};color:${gaugeCategory.text}">${gaugeCategory.label} · AQI ${Math.round(safeAqi)}</div>
-                    <div class="text-xs text-gray-700">WHO AQHI: ${whoScore} / 10</div>`,
+                    `                    <div class="px-1 font-semibold" style="background:${escapeHtml(gaugeCategory.color)};color:${escapeHtml(gaugeCategory.text)}">${escapeHtml(gaugeCategory.label)} · AQI ${escapeHtml(Math.round(safeAqi))}</div>
+                    <div class="text-xs text-gray-700">WHO AQHI: ${escapeHtml(whoScore)} / 10</div>`,
                 );
             })
             .on('mouseleave blur', () => tooltip.style('opacity', 0))
@@ -1276,8 +1307,8 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
             tooltip
                 .style('opacity', 1)
                 .html(`
-                    <div class="font-mono text-brand-header text-[11px] mb-0.5">${d.time}</div>
-                    <div class="font-semibold text-brand-header text-xs">AQI: ${d.aqi}</div>
+                    <div class="font-mono text-brand-header text-[11px] mb-0.5">${escapeHtml(d.time)}</div>
+                    <div class="font-semibold text-brand-header text-xs">AQI: ${escapeHtml(d.aqi)}</div>
                 `);
             positionTooltip(tooltip, containerRef.current, pointerX, pointerY, 30);
         }).on('click', function (event) {
@@ -1311,8 +1342,8 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
                     tooltip,
                     containerRef.current,
                     event,
-                    `<div class="font-mono text-brand-header text-[11px]">${d.time}</div>
-                    <div class="font-semibold text-brand-header text-xs">AQI: ${d.aqi}</div>`,
+                    `<div class="font-mono text-brand-header text-[11px]">${escapeHtml(d.time)}</div>
+                    <div class="font-semibold text-brand-header text-xs">AQI: ${escapeHtml(d.aqi)}</div>`,
                     30,
                 );
             })
@@ -1345,24 +1376,32 @@ function HourlyLineChart({ data = [], height = 200, domain = [0, 500], selectedK
     );
 }
 
-const column = (key, label = key.replaceAll('_', ' ')) => ({ key, label });
+const column = (key, label = key.replaceAll('_', ' '), options = {}) => ({ key, label, ...options });
 
-export function D3PollutantBreakdownDonut({ data = [], height = 280 }) {
-    const chartData = Array.isArray(data)
-        ? data.filter(item =>
-            item.aqi !== null &&
-            item.aqi !== undefined &&
-            item.aqi !== '' &&
-            Number.isFinite(Number(item.aqi)) &&
-            Number(item.aqi) >= 0)
-        : [];
+export function D3PollutantRadarChart({ data = EMPTY_ARRAY, height = 320 }) {
+    const chartData = useMemo(
+        () =>
+            Array.isArray(data)
+                ? data.filter(item =>
+                    item.aqi !== null &&
+                    item.aqi !== undefined &&
+                    item.aqi !== '' &&
+                    Number.isFinite(Number(item.aqi)) &&
+                    Number(item.aqi) >= 0)
+                : EMPTY_ARRAY,
+        [data],
+    );
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
     const containerWidth = useContainerWidth(containerRef);
-    const primaryPollutant = chartData.reduce(
-        (primary, item) => !primary || item.aqi > primary.aqi ? item : primary,
-        null,
+    const primaryPollutant = useMemo(
+        () =>
+            chartData.reduce(
+                (primary, item) => (!primary || Number(item.aqi) > Number(primary.aqi) ? item : primary),
+                null,
+            ),
+        [chartData],
     );
 
     useEffect(() => {
@@ -1373,70 +1412,173 @@ export function D3PollutantBreakdownDonut({ data = [], height = 280 }) {
         const width = containerWidth;
         if (width <= 0 || chartData.length === 0) return;
 
+        const maxScore = d3.max(chartData, item => Number(item.aqi)) || 0;
+        const maxDomain = Math.max(60, maxScore * 1.25);
+        const radius = Math.max(10, Math.min(width / 2 - 38, height / 2 - 36));
+        const radialScale = d3.scaleLinear().domain([0, maxDomain]).range([0, radius]);
+        const centerX = width / 2;
+        const centerY = height / 2 + 12;
+        const radarData = chartData.map((item, index) => ({
+            ...item,
+            aqi: Number(item.aqi),
+            angle: (index * 2 * Math.PI) / chartData.length,
+            isPrimary: item.label === primaryPollutant?.label,
+        }));
+        const radarLine = d3.lineRadial()
+            .angle(item => item.angle)
+            .radius(item => radialScale(item.aqi))
+            .curve(d3.curveLinearClosed);
+        const tooltip = d3.select(tooltipRef.current);
+
         svg.attr('viewBox', `0 0 ${width} ${height}`)
             .attr('width', width)
             .attr('height', height)
-            .attr('role', 'img')
-            .attr('aria-label', 'Donut chart of pollutant AQI sub-indices');
+            .attr('role', 'group')
+            .attr('aria-roledescription', 'polar radar chart')
+            .attr(
+                'aria-label',
+                `Radar chart of pollutant AQI sub-indices. Main Driver: ${primaryPollutant?.label || 'none'}.`,
+            );
 
-        const radius = Math.max(10, Math.min(width, height) / 2 - 18);
-        const innerRadius = radius * 0.62;
-        const pie = d3.pie().sort(null).value(item => item.aqi);
-        const arc = d3.arc().innerRadius(innerRadius).outerRadius(radius);
-        const labelArc = d3.arc().innerRadius(innerRadius + (radius - innerRadius) * 0.28).outerRadius(radius);
-        const tooltip = d3.select(tooltipRef.current);
-        const group = svg.append('g').attr('transform', `translate(${width / 2},${height / 2})`);
-        const slices = pie(chartData);
+        const group = svg.append('g').attr('transform', `translate(${centerX},${centerY})`);
+        const ringValues = [...new Set([15, 30, 45, 50, 60, maxDomain]
+            .filter(value => value <= maxDomain)
+            .map(value => Number(value.toFixed(1))))].sort((a, b) => a - b);
 
-        group.selectAll('path')
-            .data(slices)
-            .join('path')
-            .attr('d', arc)
-            .attr('fill', item => getAQICategory(item.data.aqi).color)
-            .attr('stroke', '#ffffff')
-            .attr('stroke-width', 2)
+        group.selectAll('circle.grid-ring')
+            .data(ringValues)
+            .join('circle')
+            .attr('class', 'grid-ring')
+            .attr('r', value => radialScale(value))
+            .attr('fill', 'none')
+            .attr('stroke', value => value === 50 ? '#F4A022' : '#d1d5db')
+            .attr('stroke-width', value => value === 50 ? 1.5 : 1)
+            .attr('stroke-dasharray', value => value === 50 ? '4 3' : null);
+
+        group.selectAll('text.ring-label')
+            .data(ringValues)
+            .join('text')
+            .attr('class', 'ring-label')
+            .attr('x', 0)
+            .attr('dx', 6)
+            .attr('y', value => -radialScale(value) - 2)
+            .attr('font-size', '9px')
+            .attr('fill', value => value === 50 ? '#9a5b00' : '#6b7280')
+            .text(value => value === 50 ? '50 Good' : value);
+
+        const spokes = radarData.map(item => ({
+            ...item,
+            x: Math.sin(item.angle) * radius,
+            y: -Math.cos(item.angle) * radius,
+        }));
+        group.selectAll('line.spoke')
+            .data(spokes)
+            .join('line')
+            .attr('class', 'spoke')
+            .attr('x1', 0)
+            .attr('y1', 0)
+            .attr('x2', item => item.x)
+            .attr('y2', item => item.y)
+            .attr('stroke', '#9ca3af')
+            .attr('stroke-width', 1);
+
+        group.append('path')
+            .datum(radarData)
+            .attr('d', radarLine)
+            .attr('fill', 'rgba(30, 58, 138, 0.12)')
+            .attr('stroke', '#294A70')
+            .attr('stroke-width', 2);
+
+        group.append('text')
+            .attr('x', 4)
+            .attr('y', 12)
+            .attr('font-size', '8px')
+            .attr('fill', '#6b7280')
+            .text('0');
+
+        const showPollutantTooltip = (event, item) => {
+            const fullName = POLLUTANT_FULL_NAMES[item.label] || item.label;
+            showTooltip(
+                tooltip,
+                containerRef.current,
+                event,
+                `<div class="font-semibold text-brand-header">${escapeHtml(item.label)} — ${escapeHtml(fullName)}${item.isPrimary ? ' · Main Driver' : ''}</div>
+                <div>Seasonal mean concentration: ${escapeHtml(Number(item.concentration).toFixed(2))} ${escapeHtml(formatPollutantUnit(item.unit))}</div>
+                <div>Calculated AQI sub-index: ${escapeHtml(Number(item.aqi).toFixed(2))} (${escapeHtml(getAQICategory(item.aqi).label)})</div>`,
+                28,
+            );
+        };
+
+        group.selectAll('circle.vertex-hit')
+            .data(radarData)
+            .join('circle')
+            .attr('class', 'vertex-hit')
+            .attr('cx', item => Math.sin(item.angle) * radialScale(item.aqi))
+            .attr('cy', item => -Math.cos(item.angle) * radialScale(item.aqi))
+            .attr('r', 14)
+            .attr('fill', 'transparent')
+            .attr('pointer-events', 'all')
             .attr('tabindex', 0)
             .attr('role', 'graphics-symbol')
-            .attr('aria-label', item => `${item.data.label}, AQI sub-index ${item.data.aqi}`)
-            .on('mousemove focus', (event, item) => {
-                showTooltip(
-                    tooltip,
-                    containerRef.current,
-                    event,
-                    `<div class="font-semibold text-brand-header">${item.data.label}</div>
-                    <div>AQI sub-index: ${item.data.aqi} (${getAQICategory(item.data.aqi).label})</div>
-                    <div>Measured concentration: ${item.data.concentration} ${item.data.unit}</div>`,
-                    18,
-                );
-            })
+            .attr('aria-label', item =>
+                `${item.label} — ${POLLUTANT_FULL_NAMES[item.label] || item.label}${item.isPrimary ? ', Main Driver' : ''}. Seasonal mean concentration ${Number(item.concentration).toFixed(2)} ${formatPollutantUnit(item.unit)}. AQI sub-index ${Number(item.aqi).toFixed(2)} (${getAQICategory(item.aqi).label}).`,
+            )
+            .on('mousemove focus click touchstart', showPollutantTooltip)
             .on('mouseleave blur', () => tooltip.style('opacity', 0));
 
-        group.selectAll('text.slice-label')
-            .data(slices.filter(slice => slice.endAngle - slice.startAngle >= 0.28))
-            .join('text')
-            .attr('class', 'slice-label')
-            .attr('transform', slice => `translate(${labelArc.centroid(slice)})`)
-            .attr('text-anchor', 'middle')
-            .attr('dominant-baseline', 'central')
-            .attr('font-size', slice => slice.endAngle - slice.startAngle < 0.48 ? '8px' : '10px')
-            .attr('font-weight', 700)
-            .attr('fill', slice => getAQICategory(slice.data.aqi).text)
-            .attr('pointer-events', 'none')
-            .text(slice => slice.data.label);
+        group.selectAll('circle.vertex')
+            .data(radarData)
+            .join('circle')
+            .attr('class', 'vertex')
+            .attr('cx', item => Math.sin(item.angle) * radialScale(item.aqi))
+            .attr('cy', item => -Math.cos(item.angle) * radialScale(item.aqi))
+            .attr('r', item => item.isPrimary ? 6 : 4)
+            .attr('fill', item => item.isPrimary ? '#F4A022' : '#294A70')
+            .attr('stroke', '#ffffff')
+            .attr('stroke-width', 1.5)
+            .attr('pointer-events', 'none');
 
-        group.append('text')
-            .attr('text-anchor', 'middle')
-            .attr('y', -7)
-            .attr('font-size', '12px')
-            .attr('font-weight', 600)
-            .attr('fill', '#294A70')
-            .text(primaryPollutant?.label || 'No data');
-        group.append('text')
-            .attr('text-anchor', 'middle')
-            .attr('y', 15)
+        group.selectAll('text.axis-label')
+            .data(spokes)
+            .join('text')
+            .attr('class', 'axis-label')
+            .attr('x', item => Math.sin(item.angle) * (radius + (item.angle === 0 ? 40 : 12)))
+            .attr('y', item => -Math.cos(item.angle) * (radius + (item.angle === 0 ? 40 : 12)))
+            .attr('text-anchor', item => {
+                const x = Math.sin(item.angle);
+                return x > 0.15 ? 'start' : x < -0.15 ? 'end' : 'middle';
+            })
+            .attr('dominant-baseline', 'middle')
             .attr('font-size', '11px')
-            .attr('fill', '#111827')
-            .text(primaryPollutant ? `Driving AQI ${primaryPollutant.aqi}` : '');
+            .attr('font-weight', item => item.isPrimary ? 700 : 500)
+            .attr('fill', item => item.isPrimary ? '#9a5b00' : '#294A70')
+            .attr('pointer-events', 'none')
+            .text(item => item.label);
+
+        if (primaryPollutant) {
+            const primary = radarData.find(item => item.isPrimary);
+            const isTopAxis = Math.abs(Math.sin(primary.angle)) < 0.001 && Math.cos(primary.angle) > 0;
+            const labelRadius = radialScale(primary.aqi) + 13;
+            const labelX = isTopAxis ? 0 : Math.sin(primary.angle) * labelRadius;
+            const labelY = isTopAxis ? -radius - 23 : -Math.cos(primary.angle) * labelRadius;
+            const badge = group.append('g')
+                .attr('transform', `translate(${labelX},${labelY})`);
+            badge.append('rect')
+                .attr('x', -36)
+                .attr('y', -8)
+                .attr('width', 72)
+                .attr('height', 16)
+                .attr('rx', 8)
+                .attr('fill', '#fef3c7')
+                .attr('stroke', '#F4A022');
+            badge.append('text')
+                .attr('text-anchor', 'middle')
+                .attr('dominant-baseline', 'middle')
+                .attr('font-size', '9px')
+                .attr('font-weight', 700)
+                .attr('fill', '#9a5b00')
+                .text('Main Driver');
+        }
     }, [chartData, containerWidth, height, primaryPollutant]);
 
     return (
@@ -1444,7 +1586,7 @@ export function D3PollutantBreakdownDonut({ data = [], height = 280 }) {
             {chartData.length ? (
                 <svg ref={svgRef} className="block w-full" />
             ) : (
-                <div className="flex h-56 items-center justify-center text-xs text-gray-500">
+                <div className="flex h-80 items-center justify-center text-xs text-gray-500">
                     No pollutant sub-index data is available for this observation.
                 </div>
             )}
@@ -1458,14 +1600,14 @@ export function D3PollutantBreakdownDonut({ data = [], height = 280 }) {
 }
 
 export function D3DailyCalendarHeatmap({
-    data = [],
+    data = EMPTY_ARRAY,
     height = 320,
     startDate,
     endDate,
     selectedDate = null,
     onSelectDate = () => {},
 }) {
-    const chartData = Array.isArray(data) ? data : [];
+    const chartData = useMemo(() => (Array.isArray(data) ? data : EMPTY_ARRAY), [data]);
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -1590,13 +1732,13 @@ export function D3DailyCalendarHeatmap({
                 .on('mousemove focus', (event, day) => {
                     if (!day.entries.length) return;
                     const maxAQI = d3.max(day.entries, entry => entry.aqi);
-                    const details = day.entries.map(entry => `${entry.state}: ${entry.aqi}`).join('<br>');
+                    const details = day.entries.map(entry => `${escapeHtml(entry.state)}: ${escapeHtml(entry.aqi)}`).join('<br>');
                     showTooltip(
                         tooltip,
                         containerRef.current,
                         event,
-                        `<div class="font-semibold text-brand-header">${day.date}</div>
-                        <div>Maximum daily AQI: ${maxAQI}</div>
+                        `<div class="font-semibold text-brand-header">${escapeHtml(day.date)}</div>
+                        <div>Maximum daily AQI: ${escapeHtml(maxAQI)}</div>
                         ${day.entries.length > 1 ? `<div class="mt-1">${details}</div>` : ''}`,
                         18,
                     );
@@ -1615,19 +1757,21 @@ export function D3DailyCalendarHeatmap({
     }, [chartData, containerWidth, height, startDate, endDate, selectedDate, onSelectDate]);
 
     return (
-        <div ref={containerRef} className="relative w-full">
-            <svg ref={svgRef} className="block w-full" />
-            <div
-                ref={tooltipRef}
-                className="pointer-events-none absolute z-50 max-w-[90%] rounded border border-gray-200 bg-white p-2 text-xs shadow-lg"
-                style={{ opacity: 0 }}
-            />
+        <div className="w-full overflow-x-auto">
+            <div ref={containerRef} className="relative min-w-[560px]">
+                <svg ref={svgRef} className="block w-full" />
+                <div
+                    ref={tooltipRef}
+                    className="pointer-events-none absolute z-50 max-w-[90%] rounded border border-gray-200 bg-white p-2 text-xs shadow-lg"
+                    style={{ left: 0, opacity: 0, top: 0 }}
+                />
+            </div>
         </div>
     );
 }
 
-export function D3HourlyExposureHeatmap({ data = [], height = 230 }) {
-    const chartData = Array.isArray(data) ? data : [];
+export function D3HourlyExposureHeatmap({ data = EMPTY_ARRAY, height = 230 }) {
+    const chartData = useMemo(() => (Array.isArray(data) ? data : EMPTY_ARRAY), [data]);
     const containerRef = useRef(null);
     const svgRef = useRef(null);
     const tooltipRef = useRef(null);
@@ -1696,13 +1840,13 @@ export function D3HourlyExposureHeatmap({ data = [], height = 230 }) {
             .attr('role', 'graphics-symbol')
             .attr('aria-label', cell => `${dayLabels[cell.day]}, hour ${cell.hour}, mean AQI ${cell.meanAQI.toFixed(1)}`)
             .on('mousemove focus', (event, cell) => {
-                const values = cell.records.map(record => `${record.date}: ${record.aqi}`).join('<br>');
+                const values = cell.records.map(record => `${escapeHtml(record.date)}: ${escapeHtml(record.aqi)}`).join('<br>');
                 showTooltip(
                     tooltip,
                     containerRef.current,
                     event,
-                    `<div class="font-semibold text-brand-header">${dayLabels[cell.day]} · ${String(cell.hour).padStart(2, '0')}:00</div>
-                    <div>Mean AQI: ${cell.meanAQI.toFixed(1)}</div>
+                    `<div class="font-semibold text-brand-header">${escapeHtml(dayLabels[cell.day])} · ${escapeHtml(String(cell.hour).padStart(2, '0'))}:00</div>
+                    <div>Mean AQI: ${escapeHtml(cell.meanAQI.toFixed(1))}</div>
                     ${values}`,
                     18,
                 );
@@ -1724,11 +1868,26 @@ export function D3HourlyExposureHeatmap({ data = [], height = 230 }) {
 
 export function D3HistoricalTimeline({ data = [], height = 340 }) {
     const chartData = Array.isArray(data) ? data : [];
-    const columns = chartData.length
-        ? Object.keys(chartData[0])
-            .filter(key => key !== 'parsedDate')
-            .map(key => column(key))
-        : [column('state'), column('date'), column('daily_aqi', 'Daily AQI'), column('aqi_category'), column('pm25'), column('pm10'), column('o3'), column('no2'), column('so2'), column('high_aqi_alert')];
+    const columns = [
+        column('date', 'Date'),
+        column('daily_aqi', 'Daily AQI', {
+            format: value => Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '—',
+        }),
+        column('aqi_category', 'AQI category'),
+        column('high_aqi_alert', 'High AQI alert', {
+            format: value => value ? 'Yes' : 'No',
+        }),
+        ...[
+            ['pm25', 'PM2.5 mean / max'],
+            ['pm10', 'PM10 mean / max'],
+            ['o3', 'Ozone mean / max'],
+            ['no2', 'NO2 mean / max'],
+            ['so2', 'SO2 mean / max'],
+        ].map(([key, label]) => column(key, label, {
+            getValue: row => row.pollutants?.[key],
+            format: formatPollutantReading,
+        })),
+    ];
 
     return (
         <InteractiveChartFrame
@@ -1758,9 +1917,6 @@ export function D3MonthlyBarChart({ data = [], height = 280 }) {
         column('avg_aqi', 'Average AQI'),
         column('max_aqi', 'Peak AQI'),
         column('record_count', 'Observation Count'),
-        column('avg_pm25', 'Average PM2.5'),
-        column('avg_o3', 'Average O3'),
-        column('avg_no2', 'Average NO2'),
     ];
 
     return (
