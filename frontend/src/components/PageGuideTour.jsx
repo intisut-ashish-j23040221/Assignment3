@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import useTourKeyboard from "../hooks/useTourKeyboard";
 
 const POPOVER_WIDTH = 340;
 const VIEWPORT_PADDING = 16;
@@ -61,6 +62,15 @@ export default function PageGuideTour({ steps, onClose }) {
   const popoverRef = useRef(null);
   const targetRef = useRef(null);
   const step = steps[stepIndex];
+
+  useTourKeyboard({
+    active: Boolean(step && popoverPosition),
+    dialogRef: popoverRef,
+    stepIndex,
+    stepCount: steps.length,
+    setStepIndex,
+    onClose,
+  });
 
   const updatePosition = useCallback(() => {
     const target = document.querySelector(step?.target);
@@ -162,6 +172,8 @@ export default function PageGuideTour({ steps, onClose }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="page-guide-title"
+          aria-describedby="page-guide-description page-guide-keyboard-help"
+          tabIndex={-1}
           className="pointer-events-auto fixed border-2 border-brand-header bg-white p-4 shadow-xl"
           style={{
             left: popoverPosition.left,
@@ -171,19 +183,24 @@ export default function PageGuideTour({ steps, onClose }) {
         >
           {targetRect && <Arrow placement={popoverPosition.placement} />}
           <header className="mb-2 flex items-start justify-between gap-3">
-            <h2 id="page-guide-title" className="text-sm font-heading font-semibold text-brand-header">
+            <h2
+              id="page-guide-title"
+              className="text-sm font-heading font-semibold text-brand-header"
+            >
               {step.title}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-lg leading-none text-brand-header hover:bg-gray-100"
+              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-lg leading-none text-brand-header hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-secondary"
               aria-label="Close page guide"
             >
               ×
             </button>
           </header>
-          <p className="text-sm leading-relaxed text-black">{step.body}</p>
+          <p id="page-guide-description" className="text-sm leading-relaxed text-black">
+            {step.body}
+          </p>
           {!targetRect && (
             <p className="mt-2 text-xs text-gray-600" role="status">
               This section is not currently available in the page view.
@@ -198,7 +215,7 @@ export default function PageGuideTour({ steps, onClose }) {
                 type="button"
                 onClick={() => moveToStep(stepIndex - 1)}
                 disabled={stepIndex === 0}
-                className="min-h-[36px] border border-brand-secondary bg-white px-3 text-xs text-brand-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-[36px] border border-brand-secondary bg-white px-3 text-xs text-brand-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-secondary disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ← Previous
               </button>
@@ -206,13 +223,19 @@ export default function PageGuideTour({ steps, onClose }) {
                 <button
                   type="button"
                   onClick={() => moveToStep(stepIndex + 1)}
-                  className="min-h-[36px] border border-brand-cta bg-brand-cta px-3 text-xs font-semibold text-black"
+                  className="min-h-[36px] border border-brand-cta bg-brand-cta px-3 text-xs font-semibold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-secondary"
                 >
                   Next →
                 </button>
               )}
             </div>
           </footer>
+          <p
+            id="page-guide-keyboard-help"
+            className="mt-2 text-xs text-gray-600"
+          >
+            Keyboard: Tab to move between controls, Left/Right Arrow to change steps, Escape to close.
+          </p>
         </section>
       )}
     </div>
