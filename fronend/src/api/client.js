@@ -1,125 +1,121 @@
-// frontend/src/api/client.js
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
-/**
- * Helper to handle HTTP errors consistently
- */
-async function handleResponse(response) {
-    if (!response.ok) {
-        let errorMessage = `Server error: ${response.status} ${response.statusText}`;
-        try {
-            const errorJson = await response.json();
-            if (errorJson.detail) {
-                if (Array.isArray(errorJson.detail)) {
-                    errorMessage = errorJson.detail.map(d => `${d.loc ? d.loc.join('.') : ''}: ${d.msg}`).join(', ');
-                } else {
-                    errorMessage = errorJson.detail;
-                }
-            }
-        } catch {
-            // response was not JSON
-        }
-        throw new Error(errorMessage);
-    }
-    return await response.json();
+const LOCATIONS = {
+  California: "california",
+  Illinois: "illinois",
+  "New York": "new-york",
+  Texas: "texas",
+};
+
+function getLocationId(location) {
+  const locationId = LOCATIONS[location] || location;
+  if (!Object.values(LOCATIONS).includes(locationId)) {
+    throw new Error("Select one of the supported benchmark states.");
+  }
+  return locationId;
 }
 
-/**
- * 1. Fetch historical EPA daily observations for D3.js timeline charts (GET)
- */
-export const fetchHistoricalAQI = async (state = '', startDate = '', endDate = '', limit = 1000) => {
-    const params = new URLSearchParams();
-    const requestedState = state === 'All 4 Benchmark States (Combined)' ? 'All' : state;
-    if (requestedState && requestedState !== 'All') params.append('state', requestedState);
-    if (startDate) params.append('start_date', startDate);
-    if (endDate) params.append('end_date', endDate);
-    if (limit) params.append('limit', limit.toString());
+async function requestJson(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, options);
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error("Unable to reach the FastAPI server. Check that it is running.");
+  }
 
-    const url = `${API_BASE_URL}/aqi/historical?${params.toString()}`;
-    const response = await fetch(url);
-    const result = await handleResponse(response);
-    return result.data || [];
-};
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`The server returned an invalid response (HTTP ${response.status}).`);
+  }
 
-/**
- * 2. Fetch monthly aggregated pollutant summary for D3.js grouped bar charts (GET)
- */
-export const fetchMonthlySummary = async (state = 'California', year = null) => {
-    const params = new URLSearchParams();
-    if (state) params.append('state', state);
-    if (year) params.append('year', year.toString());
+  if (!response.ok) {
+    const apiError = result?.error;
+    const details = Array.isArray(apiError?.details)
+      ? apiError.details.map(({ field, message }) => `${field}: ${message}`).join(" ")
+      : "";
+    throw new Error(
+      [apiError?.message || `Request failed (HTTP ${response.status}).`, details]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }
 
-    const url = `${API_BASE_URL}/aqi/summary?${params.toString()}`;
-    const response = await fetch(url);
-    const result = await handleResponse(response);
-    return result.data || [];
-};
+  return result;
+}
 
-/**
- * 3. Fetch CDC NHIS population benchmark respondents for D3.js scatter plot (GET)
- */
-export const fetchPopulationDistribution = async (sampleSize = 350) => {
-    const url = `${API_BASE_URL}/health/distribution?sample_size=${sampleSize}`;
-    const response = await fetch(url);
-    const result = await handleResponse(response);
-    return result.data || [];
-};
+function jsonOptions(body, signal) {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  };
+}
 
-/**
- * 4. Submit user health & exposure data to FastAPI for AI model prediction (POST)
- */
-export const submitPredictionRequest = async (formData) => {
-    const response = await fetch(`${API_BASE_URL}/predict`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-    });
-    return await handleResponse(response);
-};
+export async function fetchHistoricalAQI(location, startDate, endDate, signal) {
+  const locations =
+    location === "All 4 Benchmark States (Combined)"
+      ? Object.entries(LOCATIONS)
+      : [[location, getLocationId(location)]];
 
-/**
- * 5. Retrieve stored user profile by ID (GET)
- */
-export const getUserProfile = async (profileId = 'default') => {
-    const response = await fetch(`${API_BASE_URL}/profile/${encodeURIComponent(profileId)}`);
-    return await handleResponse(response);
-};
+  const histories = await Promise.all(
+    locations.map(async ([name, locationId]) => {
+      const params = new URLSearchParams({
+        start_date: startDate,
+        end_date: endDate,
+      });
+      const history = await requestJson(
+        `/api/v1/air-quality/${locationId}/records?${params}`,
+        { signal },
+      );
+      return {
+        items: history.items.map((item) => ({
+          date: item.date,
+          daily_aqi: item.aqi,
+          aqi_category: item.category,
+          pollutants: item.pollutants,
+          pm25: item.pollutants.pm25.mean,
+          o3: item.pollutants.o3.mean,
+          data_kind: item.data_kind,
+          model_version: item.model_version,
+          reference_aqi: item.reference_aqi,
+          baseline_sample_count: item.baseline_sample_count,
+          high_aqi_alert: item.high_aqi_alert,
+          state: name,
+        })),
+        projection_status: history.projection_status,
+        warnings: history.warnings,
+      };
+    }),
+  );
 
-/**
- * 6. Save or update user profile idempotently on server (PUT)
- */
-export const saveUserProfile = async (profileId, profileData) => {
-    const response = await fetch(`${API_BASE_URL}/profile/${encodeURIComponent(profileId)}`, {
-        method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(profileData),
-    });
-    return await handleResponse(response);
-};
+  return {
+    items: histories.flatMap((history) => history.items),
+    projection_status: histories.some((history) => history.projection_status === "unavailable")
+      ? "unavailable"
+      : histories.some((history) => history.projection_status === "ready")
+        ? "ready"
+        : "not_requested",
+    warnings: [...new Set(histories.flatMap((history) => history.warnings))],
+  };
+}
 
-/**
- * 7. Delete / reset user profile on server (DELETE)
- */
-export const deleteUserProfile = async (profileId) => {
-    const response = await fetch(`${API_BASE_URL}/profile/${encodeURIComponent(profileId)}`, {
-        method: 'DELETE',
-    });
-    return await handleResponse(response);
-};
+export async function submitAqiPrediction(location, date, signal) {
+  return requestJson(
+    "/api/v1/predictions/aqi",
+    jsonOptions({ location_id: getLocationId(location), date }, signal),
+  );
+}
 
-/**
- * 8. Check FastAPI server status & loaded models (GET)
- */
-export const checkSystemHealth = async () => {
-    try {
-        const response = await fetch(`${API_BASE_URL}/health`);
-        return await handleResponse(response);
-    } catch (error) {
-        console.error('Unable to check FastAPI system health:', error);
-        return { status: 'offline', models_loaded: {} };
-    }
-};
+export async function submitAdvisoryRequest(location, date, profile, signal) {
+  return requestJson(
+    "/api/v1/advisories",
+    jsonOptions({ location_id: getLocationId(location), date, profile }, signal),
+  );
+}
+
