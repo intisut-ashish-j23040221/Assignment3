@@ -592,7 +592,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
                     event,
                     `<div class="font-bold text-gray-900 text-xs">${escapeHtml(d.formattedDate)} (${escapeHtml(d.state)})</div>
                     <div class="px-1 text-xs font-semibold" style="background:${escapeHtml(category.color)};color:${escapeHtml(category.text)}">Daily AQI: ${escapeHtml(Number(d.daily_aqi).toFixed(2))} (${escapeHtml(category.label)})</div>
-                    <div class="text-[11px] text-gray-600">PM2.5: ${escapeHtml(d.pm25)} µg/m³ · O3: ${escapeHtml(d.o3)} ppm</div>`,
+                    <div class="text-[11px] text-gray-600">PM2.5: ${escapeHtml(Number(d.pm25).toFixed(2))} µg/m³ · O3: ${escapeHtml(Number(d.o3).toFixed(2))} ppm</div>`,
                     40,
                 );
             })
