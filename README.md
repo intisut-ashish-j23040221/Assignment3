@@ -32,14 +32,14 @@ From the repository root, run:
 .\run.bat
 ```
 
-The launcher starts the model-enabled FastAPI backend and React/Vite frontend in separate windows.
+The launcher starts the model-enabled FastAPI backend and React frontend in separate windows.
 Open [http://localhost:5173](http://localhost:5173); the API documentation is at
 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Close both terminal windows to stop the
 servers. For individual service commands and configuration, see [backend setup and operations](backend/docs/architecture.md).
 
 ## Application stack
 
-- **Frontend:** React, Vite, Tailwind CSS, and D3.
+- **Frontend:** React, Tailwind CSS, and D3.
 - **Backend:** Python FastAPI with Pydantic request/response validation.
 - **Data:** checksum-verified processed daily AQI records in `backend/assets/data/`.
 
