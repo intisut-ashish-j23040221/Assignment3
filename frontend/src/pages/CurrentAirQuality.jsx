@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { D3HistoricalTimeline, D3PollutantBreakdownDonut } from "../components/D3Charts";
+import { D3HistoricalTimeline, D3PollutantRadarChart } from "../components/D3Charts";
 import { AQIScaleReference, Card, Field, PageGuideButton, PageHeading, PrimaryButton, SectionLabel, StatusBadge } from "../components/ui";
 import { fetchHistoricalAQI, submitAqiPrediction } from "../api/client";
 import {
@@ -142,7 +142,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
             <p className="text-xs text-gray-500 font-mono my-5">Running the AQI model…</p>
           ) : current ? (
             <>
-              <div className="text-6xl font-bold text-black my-2">{current.estimated_aqi.toFixed(1)}</div>
+              <div className="text-6xl font-bold text-black my-2">{current.estimated_aqi.toFixed(2)}</div>
               <StatusBadge status={category.label} />
               <p className="text-xs text-brand-header mt-2">{location} · {current.date}</p>
               <p className="mt-2 text-xs text-gray-600">
@@ -177,7 +177,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
                 <div className="text-xs font-mono text-black">{p.label}</div>
                 <div className="text-xs font-semibold text-black mt-1">
                   {p.reading
-                    ? `${p.reading.mean.toFixed(2)} / ${p.reading.max.toFixed(2)} ${p.reading.unit}`
+                    ? `${p.reading.mean.toFixed(2)} / ${p.reading.max.toFixed(2)} ${p.reading.unit === "ug/m3" ? "µg/m³" : p.reading.unit}`
                     : p.value}
                 </div>
                 {p.reading && <div className="mt-1 text-[10px] text-gray-600">mean / max</div>}
@@ -195,44 +195,26 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
             </button>
             {methodologyOpen && (
               <div className="mt-2 border border-dashed border-gray-300 bg-gray-50 p-3">
+                <h3 className="mb-3 text-sm font-semibold text-brand-header">
+                  How Pollutant Readings Are Converted into an AQI Score:
+                </h3>
                 <ol className="mb-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-black">
                   <li>
-                    <strong>Illustrative comparison only:</strong> The values below apply reference breakpoint equations to the model's daily mean pollutant profile. They do not determine the regressor's AQI estimate.
+                    <strong>Convert to a 0–500 Scale:</strong> Each pollutant's seasonal average, using its original unit such as µg/m³ or ppm, is converted into a standard 0–500 AQI scale based on the US EPA breakpoints.
                   </li>
                   <li>
-                    <strong>Use source units:</strong> Each concentration is displayed and calculated using the unit supplied by the dataset.
+                    <strong>Compare Side-by-Side:</strong> Since each pollutant uses a different unit, the radar chart compares their standardised AQI sub-index scores instead of comparing their raw concentrations directly.
                   </li>
                   <li>
-                    <strong>Compare pollutant scores:</strong> The donut compares the AQI sub-index scores of available pollutants. Because each pollutant uses different units and breakpoints, compare AQI scores rather than adding raw concentrations.
-                  </li>
-                  <li>
-                    <strong>Model estimate:</strong>{" "}
-                    {isAqiHistoryRegression
-                      ? "The overall AQI shown above comes from a regression trained directly on daily AQI values from 2021–2026, using location and calendar patterns. The pollutant values shown here are historical context and are not inputs to this estimate."
-                      : "The overall AQI shown above comes from the trained regression model. For dates after 2023, pollutant inputs are the average measurements for that calendar day in the historical dataset."}
+                    <strong>Identify the Highest Score ("Main Driver"):</strong> According to the EPA rules, the pollutant with the highest sub-index score is identified as the main contributor to the overall AQI.
                   </li>
                 </ol>
-                <SectionLabel>Pollutant AQI Sub-Index Breakdown</SectionLabel>
-                <D3PollutantBreakdownDonut data={pollutantSubIndices} height={280} />
-                {pollutantSubIndices.length > 0 && (
-                  <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
-                    {pollutantSubIndices.map((pollutant) => {
-                      const pollutantCategory = getAQICategory(pollutant.aqi);
-                      return (
-                        <span key={pollutant.label} className="inline-flex items-center gap-1">
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-3 w-3 border border-gray-400"
-                            style={{ backgroundColor: pollutantCategory.color }}
-                          />
-                          {pollutant.label}: {pollutant.aqi} ({pollutantCategory.label})
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-                <p className="mt-2 text-center text-xs text-gray-500">
-                  Reference calculations use means only and are not official pollutant sub-indices.
+                <SectionLabel>Pollutant AQI Sub-Index Radar</SectionLabel>
+                <div className="mx-auto max-w-2xl">
+                  <D3PollutantRadarChart data={pollutantSubIndices} height={360} />
+                </div>
+                <p className="mt-2 text-center text-xs text-gray-600">
+                  <em>Note: Hover or tap any point on the chart to view its seasonal concentration and sub-index details.</em>
                 </p>
               </div>
             )}
@@ -249,7 +231,7 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
             {glossaryOpen && (
               <div className="mt-2 border border-dashed border-gray-300 bg-gray-50 p-3">
                 <p className="mb-3 text-xs leading-relaxed text-black">
-                  PM2.5 particles are 2.5 micrometres or smaller and can penetrate deep into the lungs. PM10 particles are 10 micrometres or smaller and can irritate the respiratory system. Ground-level ozone and the listed gases can also affect breathing and cardiovascular health, especially for sensitive groups.
+                  PM2.5 particles are 2.5 micrometres or smaller and can travel deep into the lungs, while PM10 particles are 10 micrometres or smaller and can cause respiratory irritation. Ground-level ozone (O3), nitrogen dioxide (NO2), and sulfur dioxide (SO2) can irritate the airways and cause breathing difficulties. Meanwhile, carbon monoxide (CO) reduces the amount of oxygen delivered to vital organs. These pollutants can pose greater health risks to sensitive groups, such as children, older adults, and people with asthma or heart disease.
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-xs text-black">
@@ -262,12 +244,12 @@ export default function CurrentAirQuality({ onNavigate, profileSaved, onOpenPage
                     </thead>
                     <tbody>
                       {[
-                        ["PM2.5", "Fine Particles", "12.0 µg/m³ (Annual Primary Standard) / 35 µg/m³ (24-Hour Standard)"],
-                        ["PM10", "Coarse Particles", "150 µg/m³ (24-Hour Standard; not to be exceeded more than once per year)"],
-                        ["O3", "Ground-level Ozone", "0.070 ppm (70 ppb) (8-Hour Standard)"],
-                        ["NO2", "Nitrogen Dioxide", "53 ppb (Annual Standard) / 100 ppb (1-Hour Standard)"],
+                        ["PM2.5", "Fine Particles", "35 µg/m³ (24-Hour Standard)"],
+                        ["PM10", "Coarse Particles", "150 µg/m³ (24-Hour Standard)"],
+                        ["O3", "Ground-level Ozone", "0.070 ppm (8-Hour Standard)"],
+                        ["NO2", "Nitrogen Dioxide", "100 ppb (1-Hour Standard)"],
                         ["SO2", "Sulfur Dioxide", "75 ppb (1-Hour Standard)"],
-                        ["CO", "Carbon Monoxide", "9 ppm (8-Hour Standard) / 35 ppm (1-Hour Standard)"],
+                        ["CO", "Carbon Monoxide", "9 ppm (8-Hour Standard)"],
                       ].map(([code, fullName, threshold]) => (
                         <tr key={code} className="border-b border-gray-200 last:border-0">
                           <td className="border border-gray-200 px-2 py-2 font-mono font-semibold">{code}</td>
