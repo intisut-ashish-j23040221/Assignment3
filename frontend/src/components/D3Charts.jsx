@@ -419,7 +419,7 @@ function HistoricalTimelineChart({ data = [], height = 340, selectedKey, onSelec
 
         context.append('text')
             .attr('x', 0)
-            .attr('y', -5)
+            .attr('y', 4)
             .attr('font-size', '9px')
             .attr('fill', '#64748b')
             .text('Drag window below to zoom & filter dates:');
